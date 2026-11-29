@@ -9,7 +9,6 @@ import type { Dataset, Place, PlanResult } from './core/types'
 import { listLogs } from './storage/calibrationLog'
 import { listSavedPlans, removeSavedPlan, savePlan } from './storage/savedPlans'
 import { AboutPanel } from './ui/AboutPanel'
-import { Backdrop } from './ui/Backdrop'
 import { Drawer, type DrawerTab } from './ui/Drawer'
 import { ripple } from './ui/effects'
 import { FieldNotebook } from './ui/FieldNotebook'
@@ -273,7 +272,6 @@ export default function App() {
   if (!dataset || !form) {
     return (
       <main className="panel solo loading" aria-busy="true">
-        <Backdrop />
         <span className="loading-mark"><LoopMark size={34} /></span>
         <p className="hint">Loading campus map…</p>
       </main>
@@ -286,7 +284,6 @@ export default function App() {
 
   return (
     <>
-      <Backdrop />
       <a className="skip-link" href="#outings" onClick={(e) => { e.preventDefault(); document.getElementById('outings')?.focus() }}>Skip to suggested walks</a>
       <div className="app">
         <main className="panel">
@@ -294,7 +291,7 @@ export default function App() {
             <div className="brand">
               <div className="logo" aria-hidden="true"><LoopMark /></div>
               <div>
-                <p className="eyebrow">MIT Manipal · On foot</p>
+                <p className="eyebrow">MIT Manipal</p>
                 <h1>Campus Loops</h1>
               </div>
             </div>
@@ -311,7 +308,6 @@ export default function App() {
           {walk.session && <WalkCompanion key={walk.session.startedAtMs} session={walk.session} onChange={walk.update} onFocusStop={onFocusStop} />}
 
           <section className="step step-1" aria-labelledby="step-1">
-            <p className="tagline">A little time. A good walk.</p>
             <p className="hint">Plan with saved campus routes and estimated times.{' '}
               <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">Check current places on Google Maps</a>.
             </p>

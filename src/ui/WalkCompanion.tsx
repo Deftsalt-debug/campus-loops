@@ -133,7 +133,7 @@ export function WalkCompanion({ session, onChange, onFocusStop }: Props) {
   return (
     <section ref={card} className="companion" aria-label="Walk in progress">
       <header className="companion-head">
-        <p className="eyebrow"><span className="companion-pulse" aria-hidden="true" />Walking now · {plan.name}</p>
+        <p className="eyebrow">Walking now · {plan.name}</p>
         <button type="button" className="companion-end" onClick={() => onChange(null)}>End walk</button>
       </header>
 

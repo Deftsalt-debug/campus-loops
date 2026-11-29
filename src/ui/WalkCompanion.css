@@ -9,11 +9,7 @@
 .companion-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .companion .eyebrow { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .companion .eyebrow svg { flex: none; }
-.companion-pulse { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: companion-pulse 1.8s ease-out infinite; }
-@keyframes companion-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(var(--glow), 0.55); }
-  100% { box-shadow: 0 0 0 10px rgba(var(--glow), 0); }
-}
+
 .companion-end {
   flex: none; min-height: 44px; margin: -12px -8px -12px 0; padding: 0 8px; border: 0; background: transparent; cursor: pointer;
   color: var(--muted); font: inherit; font-size: 0.82rem; text-decoration: underline; text-underline-offset: 3px;
@@ -51,6 +47,6 @@
 .go-live { min-height: 48px; border-radius: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .companion-pulse { animation: none; }
+
   .companion-track .seg i { transition: none; }
 }
