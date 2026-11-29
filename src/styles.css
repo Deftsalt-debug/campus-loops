@@ -200,7 +200,6 @@ h1, h2, h3 { margin: 0; }
 .step:focus-within .step-num, .step:hover .step-num { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); transform: scale(1.08); }
 .step:focus-within .step-label::after, .step:hover .step-label::after { border-color: rgba(var(--glow), 0.5); }
 .step-meta { color: var(--muted); font-size: 0.8rem; }
-.tagline { margin: 0 0 -4px; font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 1rem; }
 
 .link-btn {
   border: 0; background: none; padding: 4px 2px; cursor: pointer;
