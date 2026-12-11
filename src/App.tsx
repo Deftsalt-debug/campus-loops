@@ -374,11 +374,11 @@ export default function App() {
                 <p>{blocker.message}</p>
                 {['AFTER_SUNSET', 'OUTSIDE_WINDOW', 'BEFORE_SUNRISE'].includes(blocker.code) && (
                   <div className="row">
-                    <button type="button" className="btn" onPointerDown={ripple} onClick={() => update({ previewAt: previewTomorrowAt(realNow, 10) })}>
-                      Preview tomorrow 10:00
+                    <button type="button" className="btn" onPointerDown={ripple} onClick={() => update({ previewAt: nextPreviewAt(realNow, 10) })}>
+                      Preview {toIst(realNow).secondOfDay < 36000 ? 'today' : 'tomorrow'} 10:00
                     </button>
-                    <button type="button" className="btn ghost" onPointerDown={ripple} onClick={() => update({ previewAt: previewTomorrowAt(realNow, 17) })}>
-                      Tomorrow 17:00
+                    <button type="button" className="btn ghost" onPointerDown={ripple} onClick={() => update({ previewAt: nextPreviewAt(realNow, 17) })}>
+                      {toIst(realNow).secondOfDay < 61200 ? 'Today' : 'Tomorrow'} 17:00
                     </button>
                   </div>
                 )}
@@ -469,8 +469,8 @@ export default function App() {
   )
 }
 
-function previewTomorrowAt(now: Date, hour: number): string {
+function nextPreviewAt(now: Date, hour: number): string {
   const ist = toIst(now)
   const today = new Date(Date.UTC(ist.year, ist.month - 1, ist.day, hour, 0) - 330 * 60_000)
-  return istInputValue(new Date(today.getTime() + 86_400_000))
+  return istInputValue(new Date(today.getTime() + (today > now ? 0 : 86_400_000)))
 }
