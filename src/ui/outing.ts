@@ -3,10 +3,7 @@ import { OCCASIONS } from '../core/planner/occasions'
 import type { Occasion } from '../core/types'
 import type { FormState } from './planningState'
 
-// The outing is described as one sentence: "Out with friends from Tiger Circle
-// for 60 min, spending up to ₹200." Each phrase here is a tappable token.
-
-/** Reads after "Out …", so each phrase carries its own preposition. */
+/** Short phrases for the editable occasion field. */
 export const OCCASION_PHRASE: Record<Occasion, string> = {
   date: 'on a date',
   friends: 'with friends',

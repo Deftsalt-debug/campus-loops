@@ -1,7 +1,6 @@
 import { memo, useId, useMemo, type CSSProperties } from 'react'
 import { planGeometry } from '../core/geo'
 import type { Dataset, Plan } from '../core/types'
-import { spotlight } from './effects'
 import { km, mins, rupees } from './format'
 import { Icon } from './icons'
 import { routeThumbnail } from './outing'
@@ -35,11 +34,10 @@ export const WalkChooser = memo(function WalkChooser({ dataset, plans, selectedI
           <li key={plan.id} style={{ '--i': i } as CSSProperties}>
             <button
               type="button"
-              className={`walk card spot${plan.id === linkedId && !selected ? ' is-linked' : ''}`}
+              className={`walk card${plan.id === linkedId && !selected ? ' is-linked' : ''}`}
               aria-pressed={selected}
               aria-labelledby={`${base}-${i}-name`}
               aria-describedby={`${base}-${i}-fit ${base}-${i}-stats`}
-              onPointerMove={spotlight}
               onPointerEnter={() => onHover(selected ? null : plan.id)}
               onPointerLeave={() => onHover(null)}
               onFocus={() => onHover(selected ? null : plan.id)}

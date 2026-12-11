@@ -5,7 +5,7 @@ import { OCCASION_IDS, OCCASIONS } from '../core/planner/occasions'
 import { googlePlaceIdOf } from '../core/livePlaces'
 import type { Dataset, Occasion, PlaceCategory } from '../core/types'
 import { CATEGORY_LABEL, findCampusPlaces, placeHoursNote, stopTimeError, toggleRequiredPlace, unconfirmedPlaceDetails, updateStopTime } from './campusPlaces'
-import { ripple, spotlight } from './effects'
+import { ripple } from './effects'
 import { fromIstInput, rupees } from './format'
 import { Icon } from './icons'
 import { adjustedOptions, budgetPhrase, durationPhrase, OCCASION_PHRASE } from './outing'
@@ -40,7 +40,7 @@ interface Props {
 }
 
 /**
- * Step 1. The outing reads as a sentence; each underlined phrase opens a small
+ * Step 1. Each field in the outing ticket opens a small
  * editor in the tray below. Results update live, so there is no submit step.
  */
 export const OutingBuilder = memo(function OutingBuilder({ dataset, state, onChange, durationError, budgetError, previewError, liveSearch = false }: Props) {
@@ -84,7 +84,7 @@ export const OutingBuilder = memo(function OutingBuilder({ dataset, state, onCha
   const start = dataset.starts.find((s) => s.id === state.startId)
   const mustCount = state.required.filter(Boolean).length
   const adjusted = adjustedOptions(state)
-  const sentenceErrors: Partial<Record<Editor, string | null>> = {
+  const fieldErrors: Partial<Record<Editor, string | null>> = {
     duration: durationError,
     budget: budgetError,
     options: previewError ? `Preview time: ${previewError}` : null,
@@ -94,27 +94,28 @@ export const OutingBuilder = memo(function OutingBuilder({ dataset, state, onCha
       ref={(el) => { tokens.current[editor] = el }}
       type="button"
       className="token"
+      aria-label={`${label}: ${value}`}
       aria-expanded={open === editor}
       aria-controls={trayId}
       aria-describedby={invalid ? (open === editor ? `${editor}-error` : `${trayId}-${editor}-error`) : undefined}
       data-invalid={invalid || undefined}
       onClick={() => toggle(editor)}
     >
-      <span className="sr-only">{label}: </span>
+      <span className="criterion">{label}</span>
       <span key={value} className="token-value">{value}</span>
     </button>
   )
 
   return (
     <form className="builder" onSubmit={(e) => e.preventDefault()} onKeyDown={onKeyDown} aria-label="Describe your outing">
-      <p className="sentence">
-        Out {token('occasion', 'Occasion', OCCASION_PHRASE[state.occasion])}{' '}
-        from {token('start', 'Start and finish at', start?.name ?? 'somewhere')}{' '}
-        for {token('duration', 'Time you have', durationPhrase(state.durationMin), Boolean(durationError))},{' '}
-        spending {token('budget', 'Budget per person', budgetPhrase(state.budgetInr), Boolean(budgetError))}.
-      </p>
+      <div className="outing-ticket">
+        {token('occasion', 'Occasion', OCCASION_PHRASE[state.occasion])}
+        {token('start', 'Start and finish at', start?.name ?? 'somewhere')}
+        {token('duration', 'Time you have', durationPhrase(state.durationMin), Boolean(durationError))}
+        {token('budget', 'Budget per person', budgetPhrase(state.budgetInr), Boolean(budgetError))}
+      </div>
       {/* Errors stay visible with the tray closed; the editor shows its own while open. */}
-      {Object.entries(sentenceErrors).map(([editor, error]) => error && open !== editor
+      {Object.entries(fieldErrors).map(([editor, error]) => error && open !== editor
         ? <p key={editor} className="error" id={`${trayId}-${editor}-error`} role="alert">{error}</p>
         : null)}
 
@@ -142,7 +143,7 @@ export const OutingBuilder = memo(function OutingBuilder({ dataset, state, onCha
 
       <div ref={tray} id={trayId} className={`tray${open ? ' is-open' : ''}`} inert={!open} role="region" aria-label={EDITOR_TITLE[shown]}>
         <div className="tray-clip">
-          <section key={shown} className="tray-card card spot" onPointerMove={spotlight}>
+          <section key={shown} className="tray-card card">
             <header className="tray-head">
               <h3>{EDITOR_TITLE[shown]}</h3>
               <button type="button" className="tray-done" onClick={() => close()}>Done</button>

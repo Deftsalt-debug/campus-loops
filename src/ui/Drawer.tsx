@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon } from './icons'
 import './Drawer.css'
 
@@ -83,7 +83,9 @@ export function Drawer({ tab, panels, onTab, onClose }: Props) {
             <button type="button" className="icon-btn" onClick={requestClose} aria-label="Close"><Icon name="close" /></button>
           </header>
           <div key={tab} id="drawer-panel" className="drawer-body" role="tabpanel" aria-labelledby={`drawer-tab-${tab}`} tabIndex={0}>
-            {panels[tab].render()}
+            <Suspense fallback={<p role="status">Loading {panels[tab].label.toLowerCase()}…</p>}>
+              {panels[tab].render()}
+            </Suspense>
           </div>
         </div>
       )}

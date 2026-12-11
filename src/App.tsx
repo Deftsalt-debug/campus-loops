@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { DatasetError, loadDataset } from './core/dataset/load'
 import { googleMapsSearchUrl } from './core/export/googleMaps'
 import { isLivePlaceId, liveIdsIn, type LiveVenue } from './core/livePlaces'
@@ -8,10 +8,8 @@ import { toIst } from './core/time/clock'
 import type { Dataset, Place, PlanResult } from './core/types'
 import { listLogs } from './storage/calibrationLog'
 import { listSavedPlans, removeSavedPlan, savePlan } from './storage/savedPlans'
-import { AboutPanel } from './ui/AboutPanel'
 import { Drawer, type DrawerTab } from './ui/Drawer'
 import { ripple } from './ui/effects'
-import { FieldNotebook } from './ui/FieldNotebook'
 import { fromIstInput, istInputValue } from './ui/format'
 import { useGoogle } from './ui/google/useGoogle'
 import { useLiveStops } from './ui/google/useLiveStops'
@@ -20,14 +18,17 @@ import { Icon, LoopMark } from './ui/icons'
 import { MapDock } from './ui/MapDock'
 import { toggleRequiredPlace } from './ui/campusPlaces'
 import { OutingBuilder } from './ui/OutingBuilder'
-import { PlanComparison } from './ui/PlanComparison'
 import { initialForm, sharedForm, toRequest, type FormState } from './ui/planningState'
 import type { StopFocus } from './ui/RouteMap'
-import { SavedWalks } from './ui/SavedWalks'
 import { WalkChooser } from './ui/WalkChooser'
-import { WalkCompanion } from './ui/WalkCompanion'
 import { WalkDetail } from './ui/WalkDetail'
 import { useWalkSession } from './ui/walkSession'
+
+const SavedWalks = lazy(() => import('./ui/SavedWalks').then(m => ({ default: m.SavedWalks })))
+const FieldNotebook = lazy(() => import('./ui/FieldNotebook').then(m => ({ default: m.FieldNotebook })))
+const AboutPanel = lazy(() => import('./ui/AboutPanel').then(m => ({ default: m.AboutPanel })))
+const WalkCompanion = lazy(() => import('./ui/WalkCompanion').then(m => ({ default: m.WalkCompanion })))
+const PlanComparison = lazy(() => import('./ui/PlanComparison').then(m => ({ default: m.PlanComparison })))
 
 const DATASETS = {
   demo: () => import('./data/manipal-demo.json'),
@@ -279,6 +280,7 @@ export default function App() {
   }
 
   const blocker = result?.blockers[0]
+  const outsideDaylight = blocker && ['AFTER_SUNSET', 'OUTSIDE_WINDOW', 'BEFORE_SUNRISE'].includes(blocker.code)
   const isDemo = dataset.isFixture
   const startName = dataset.starts.find((s) => s.id === (deferredForm ?? form).startId)?.name ?? 'Campus'
 
@@ -305,14 +307,24 @@ export default function App() {
             </nav>
           </header>
 
-          {walk.session && <WalkCompanion key={walk.session.startedAtMs} session={walk.session} onChange={walk.update} onFocusStop={onFocusStop} />}
+          {walk.session && <Suspense fallback={<p role="status">Loading live walk…</p>}><WalkCompanion key={walk.session.startedAtMs} session={walk.session} onChange={walk.update} onFocusStop={onFocusStop} /></Suspense>}
 
           <section className="step step-1" aria-labelledby="step-1">
-            <p className="hint">Plan with saved campus routes and estimated times.{' '}
-              <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">Check current places on Google Maps</a>.
-            </p>
             <h2 className="step-label" id="step-1"><span className="step-num" aria-hidden="true">1</span>Your outing</h2>
             <OutingBuilder dataset={dataset} state={form} onChange={update} durationError={durationError} budgetError={budgetError} previewError={previewError} liveSearch={google.status === 'ready'} />
+            {outsideDaylight && (
+              <div className="notice daylight" role="status">
+                <p>{blocker.message}</p>
+                <div className="row">
+                  <button type="button" className="btn primary" onPointerDown={ripple} onClick={() => update({ previewAt: nextPreviewAt(realNow, 10) })}>
+                    Preview {toIst(realNow).secondOfDay < 36000 ? 'today' : 'tomorrow'} 10:00
+                  </button>
+                  <button type="button" className="btn ghost" onPointerDown={ripple} onClick={() => update({ previewAt: nextPreviewAt(realNow, 17) })}>
+                    {toIst(realNow).secondOfDay < 61200 ? 'Today' : 'Tomorrow'} 17:00
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
           <MapDock
@@ -338,7 +350,7 @@ export default function App() {
 
           <section id="outings" tabIndex={-1} className="step step-2" aria-labelledby="step-2" aria-busy={pending}>
             <div className="step-head">
-              <h2 className="step-label" id="step-2"><span className="step-num" aria-hidden="true">2</span>Choose a walk</h2>
+              <h2 className="step-label" id="step-2"><span className="step-num" aria-hidden="true">2</span>{outsideDaylight ? 'Departure window' : 'Choose a walk'}</h2>
               <span className="step-meta" role="status">{plans.length ? `${plans.length} walk${plans.length === 1 ? '' : 's'} found` : ''}</span>
               {plans.length >= 2 && (
                 <button type="button" className="link-btn compare-toggle" aria-expanded={compareOpen} aria-controls="compare" onClick={() => setCompareOpen((v) => !v)}>
@@ -369,19 +381,9 @@ export default function App() {
               </div>
             )}
 
-            {blocker && (
+            {blocker && !outsideDaylight && (
               <div className={`notice ${blocker.code === 'PLAN_OUTDATED' ? '' : 'danger'}`} role="alert">
                 <p>{blocker.message}</p>
-                {['AFTER_SUNSET', 'OUTSIDE_WINDOW', 'BEFORE_SUNRISE'].includes(blocker.code) && (
-                  <div className="row">
-                    <button type="button" className="btn" onPointerDown={ripple} onClick={() => update({ previewAt: nextPreviewAt(realNow, 10) })}>
-                      Preview {toIst(realNow).secondOfDay < 36000 ? 'today' : 'tomorrow'} 10:00
-                    </button>
-                    <button type="button" className="btn ghost" onPointerDown={ripple} onClick={() => update({ previewAt: nextPreviewAt(realNow, 17) })}>
-                      {toIst(realNow).secondOfDay < 61200 ? 'Today' : 'Tomorrow'} 17:00
-                    </button>
-                  </div>
-                )}
                 {blocker.code === 'PLAN_OUTDATED' && (
                   <div className="row">
                     <button type="button" className="btn primary" onPointerDown={ripple} onClick={() => setShared(null)}>Plan again</button>
@@ -398,11 +400,19 @@ export default function App() {
 
             {plans.length >= 2 && (
               <div id="compare" className={`reveal${compareOpen ? ' is-open' : ''}`} inert={!compareOpen}>
-                <div className="reveal-clip"><PlanComparison plans={plans} selectedId={chosen?.id ?? null} onSelect={onSelect} /></div>
+                <div className="reveal-clip">
+                  {compareOpen && (
+                    <Suspense fallback={<p role="status">Loading comparison…</p>}>
+                      <PlanComparison plans={plans} selectedId={chosen?.id ?? null} onSelect={onSelect} />
+                    </Suspense>
+                  )}
+                </div>
               </div>
             )}
 
-            <WalkChooser dataset={dataset} plans={plans} selectedId={chosen?.id ?? null} linkedId={hoveredId} onSelect={onSelect} onHover={setHoveredId} />
+            {(!compareOpen || plans.length < 2) && (
+              <WalkChooser dataset={dataset} plans={plans} selectedId={chosen?.id ?? null} linkedId={hoveredId} onSelect={onSelect} onHover={setHoveredId} />
+            )}
           </section>
 
           {selected && startSec !== null && (
@@ -436,6 +446,9 @@ export default function App() {
           )}
 
           <footer className="foot">
+            <p className="hint">Plan with saved campus routes and estimated times.{' '}
+              <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">Check current places on Google Maps</a>.
+            </p>
             <p>{dataset.licence}</p>
             <p>
               <button type="button" className="link-btn" onClick={() => setDrawer('about')}>About, privacy &amp; data</button>

@@ -1,44 +1,60 @@
-/* Step 1: the outing as a sentence, with an editor tray beneath it. */
-.builder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
-
-.sentence {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(1.6rem, 5.4vw, 2.1rem);
-  line-height: 1.38;
-  letter-spacing: -0.02em;
-  text-wrap: pretty;
+/* An editable ticket. Values stay visible as the adjoining editor opens. */
+.builder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.outing-ticket {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface-solid);
 }
-
 .token {
-  display: inline;
-  font: inherit;
-  letter-spacing: inherit;
-  color: var(--accent);
+  position: relative;
   background: transparent;
-  border: 0;
-  border-radius: 10px;
-  padding: 0 0.14em;
-  margin: 0 -0.06em;
+  color: var(--fg);
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  text-align: left;
+  gap: 5px;
+  padding: 12px clamp(10px, 3vw, 17px) 13px;
   cursor: pointer;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.2em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  transition: background var(--t2) var(--ease-out), color var(--t2) var(--ease-out), text-decoration-color var(--t2) var(--ease-out);
+  border: 0;
+  transition: background var(--fast), color var(--fast);
 }
-.token:hover { background: var(--accent-soft); text-decoration-style: solid; }
-.token:active .token-value { transform: translateY(1px); }
-.token[aria-expanded='true'] { background: var(--accent); color: var(--accent-ink); text-decoration-color: transparent; }
-.token[data-invalid] { color: var(--danger-fg); text-decoration-color: var(--danger-fg); }
-.token-value { display: inline-block; max-width: 100%; animation: token-swap var(--t3) var(--ease-out); transition: transform var(--t1) var(--ease-out); }
-@keyframes token-swap { from { opacity: 0; transform: translateY(0.35em); filter: blur(3px); } }
+.token:nth-child(odd) { border-right: 1px solid var(--line); }
+.token:nth-child(n+3) { border-top: 2px dashed var(--line); }
+.criterion { font-size: .84rem; font-weight: 550; color: var(--muted); }
+.token-value {
+  font: 600 clamp(1.13rem, 4.8vw, 1.42rem) / 1.15 var(--serif);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  padding-right: 15px;
+  position: relative;
+}
+.token-value::first-letter { text-transform: uppercase; }
+.token-value::after {
+  content: '';
+  position: absolute;
+  top: .32em;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform var(--fast);
+}
+.token:hover { background: var(--accent-soft); }
+.token[aria-expanded='true'] { background: var(--accent); color: var(--accent-ink); }
+.token[aria-expanded='true'] span { color: inherit; }
+.token[aria-expanded='true'] .token-value::after { transform: rotate(225deg) translate(-2px,-2px); }
+.token[data-invalid] { background: var(--danger-bg); color: var(--danger-fg); }
+.token[data-invalid] span { color: inherit; }
 
 /* Fine-tune row */
 .tune-row { display: flex; flex-wrap: wrap; gap: 6px 8px; }
-.chip.tune { min-height: 38px; padding: 0 13px 0 11px; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+.chip.tune { min-height: 44px; padding: 0 9px; border-radius: 7px; flex-grow: 1; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
 .chip.tune svg { transition: transform var(--t2) var(--ease-spring); }
 .chip.tune:hover { color: var(--fg); }
 .chip.tune:hover svg { transform: rotate(-10deg) scale(1.12); }
@@ -165,7 +181,7 @@
 }
 
 @media (pointer: coarse) {
-  .token { display: inline-block; min-width: 44px; min-height: 44px; }
+  .token { min-width: 44px; min-height: 44px; }
   .chip.tune, .tray-done { min-height: 44px; }
   .stop-chip button, .add-stop { width: 44px; height: 44px; flex: none; }
   .stop-chip { max-width: 100%; overflow-wrap: anywhere; }

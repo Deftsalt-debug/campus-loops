@@ -1,22 +1,10 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
-// Small pointer effects shared by buttons and cards. Both are pure DOM
-// side-effects so they don't cause React re-renders while the pointer moves.
-
 let motionPreference: MediaQueryList | undefined
 const reducedMotion = () => {
   if (typeof window === 'undefined' || !window.matchMedia) return false
   motionPreference ??= window.matchMedia('(prefers-reduced-motion: reduce)')
   return motionPreference.matches
-}
-
-/** Track the pointer inside an element (sets --mx/--my) for the spotlight border. */
-export function spotlight(e: ReactPointerEvent<HTMLElement>) {
-  if (e.pointerType === 'touch' || reducedMotion()) return
-  const el = e.currentTarget
-  const rect = el.getBoundingClientRect()
-  el.style.setProperty('--mx', `${e.clientX - rect.left}px`)
-  el.style.setProperty('--my', `${e.clientY - rect.top}px`)
 }
 
 /** Material-style ripple from the press point. The host needs position: relative and overflow: hidden. */
