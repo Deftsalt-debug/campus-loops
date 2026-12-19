@@ -31,7 +31,7 @@ interface Props {
   saved: boolean
   /** Start the live walk companion for this plan. */
   onWalk: () => void
-  /** True while this plan is the walk in progress. */
+  /** Take the user back to the current timer before starting another walk. */
   walking: boolean
 }
 
@@ -176,8 +176,8 @@ export const WalkDetail = memo(function WalkDetail({ plan, index, count, dataset
         <a className="btn primary go-main" href={google.url} target="_blank" rel="noopener noreferrer" onPointerDown={ripple}>
           Start in Google Maps <Icon name="arrow" size={18} className="go-arrow" />
         </a>
-        <button type="button" className="btn go-live" onPointerDown={ripple} onClick={onWalk} disabled={walking}>
-          <Icon name="clock" size={17} />{walking ? 'Walk in progress' : 'Walk it now with a live timer'}
+        <button type="button" className="btn go-live" onPointerDown={ripple} onClick={onWalk}>
+          <Icon name="clock" size={17} />{walking ? 'Back to walk timer' : 'Walk it now with a live timer'}
         </button>
         <div className="go-row">
           <button ref={shareButton} type="button" className="btn" onPointerDown={ripple} onClick={share}><Icon name="share" size={17} />Share</button>

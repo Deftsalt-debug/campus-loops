@@ -28,6 +28,8 @@ export interface StopFocus {
   index: StopIndex
   /** Pan the map to it (an explicit "show on map"), rather than only highlighting. */
   reveal: boolean
+  /** Automatic leg changes should pan the map without moving the page. */
+  source?: 'timer'
 }
 export interface RouteMapProps {
   dataset: Dataset

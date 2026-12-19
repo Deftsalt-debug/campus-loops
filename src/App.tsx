@@ -3,7 +3,7 @@ import { DatasetError, loadDataset } from './core/dataset/load'
 import { googleMapsSearchUrl } from './core/export/googleMaps'
 import { isLivePlaceId, liveIdsIn, type LiveVenue } from './core/livePlaces'
 import { preparePlanner } from './core/planner/plan'
-import { decodeShare, encodeShare } from './core/share'
+import { decodeShare, encodeShare, walkUrl } from './core/share'
 import { toIst } from './core/time/clock'
 import type { Dataset, Place, PlanResult } from './core/types'
 import { listLogs } from './storage/calibrationLog'
@@ -27,6 +27,7 @@ import { SavedWalks } from './ui/SavedWalks'
 import { WalkChooser } from './ui/WalkChooser'
 import { WalkCompanion } from './ui/WalkCompanion'
 import { WalkDetail } from './ui/WalkDetail'
+import { savedTitle } from './storage/walkSession'
 import { useWalkSession } from './ui/walkSession'
 
 const DATASETS = {
@@ -41,7 +42,7 @@ const REASON: Record<string, string> = {
   window: 'end of pilot hours',
 }
 
-function useNow(intervalMs: number): Date {
+function useNow(intervalMs: number) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const refresh = () => setNow(new Date())
@@ -59,12 +60,22 @@ function useNow(intervalMs: number): Date {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [intervalMs])
-  return now
+  return {now,refresh:()=>{
+    const at = new Date()
+    setNow(at)
+    return at
+  }}
 }
 
 /** Places named by a generated plan ID such as "g:a.b"; curated walks name none. */
 const planStops = (planId: string | undefined) =>
   planId && (planId.startsWith('g:') || planId.startsWith('l:')) ? planId.slice(2).split('.') : []
+
+function showSection(id:string) {
+  const target=document.getElementById(id)
+  target?.focus({preventScroll:true})
+  target?.scrollIntoView({block:'start',behavior:smooth()})
+}
 
 const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 
@@ -84,7 +95,7 @@ export default function App() {
   const [logCount, setLogCount] = useState(() => listLogs().length)
   const [savedPlans, setSavedPlans] = useState(listSavedPlans)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const realNow = useNow(30_000)
+  const {now:realNow,refresh:refreshTime} = useNow(30_000)
   // The panel and map sit side by side from this width; below it they stack.
   const wide = useMediaQuery('(min-width: 960px)')
   const google = useGoogle(baseDataset)
@@ -210,7 +221,7 @@ export default function App() {
     if (!dataset || !form || shared || form !== deferredForm) return
     if (window.location.hash !== shareHash) window.history.replaceState(null, '', url)
   }, [shareHash, dataset, form, deferredForm, shared])
-  const shareUrl = `${window.location.origin}${window.location.pathname}${window.location.search}${shareHash}`
+  const shareUrl = walkUrl(window.location,shareHash)
 
   const startSec = result?.context ? toIst(now).secondOfDay : null
   const onSelect = useCallback((id: string) => {
@@ -222,14 +233,14 @@ export default function App() {
 
   // "Show on map" from the itinerary: on a phone the map is above, so bring it into view.
   useEffect(() => {
-    if (!activeFocus?.reveal || wide) return
+    if (!activeFocus?.reveal || activeFocus.source==='timer' || wide) return
     const dock = document.querySelector('.map-dock')
     if (!dock) return
     const r = dock.getBoundingClientRect()
     if (r.top < 0 || r.bottom > window.innerHeight) dock.scrollIntoView({ block: 'center', behavior: smooth() })
   }, [activeFocus, wide])
 
-  const selectedName = selected?.name
+  const selectedName = selected ? savedTitle(selected) : null
   const saveCurrent = useCallback(() => {
     if (!selectedName || !shareHash) return
     const status = savePlan({ hash: shareHash, name: selectedName, savedAt: new Date().toISOString() })
@@ -280,6 +291,30 @@ export default function App() {
   }
 
   const blocker = result?.blockers[0]
+  const sameWalk = walk.session?.plan.id === selected?.id &&
+    (!walk.session?.datasetVersion || walk.session.datasetVersion === dataset.datasetVersion)
+  const startWalk = () => {
+    if (walk.session) return showSection('walk-timer')
+    if (previewNow || form.previewAt) {
+      notify('This is a preview. Choose “Plan from now” to start the timer.')
+      return
+    }
+    if (!planner || !selected || pending || liveBlocked || selected !== chosen) {
+      notify('Wait for the route to finish updating.')
+      return
+    }
+    // A tight departure window can close between the last clock tick and this tap.
+    const at = refreshTime()
+    const current = planner(toRequest(form),at,selected.id)
+    if (!current.plans.length) {
+      notify(current.blockers[0]?.message ?? 'That walk is no longer available. Choose a new route.')
+      showSection('outings')
+      return
+    }
+    const verified = current.plans[0]
+    walk.start(verified, dataset.starts.find(s=>s.nodeId===verified.startNodeId)?.name ?? startName,
+      dataset.datasetVersion,at.getTime())
+  }
   const isDemo = dataset.isFixture
   const startName = dataset.starts.find((s) => s.id === (deferredForm ?? form).startId)?.name ?? 'Campus'
 
@@ -306,7 +341,9 @@ export default function App() {
             </nav>
           </header>
 
-          {walk.session && <WalkCompanion key={walk.session.startedAtMs} session={walk.session} onChange={walk.update} onFocusStop={onFocusStop} />}
+          {walk.ignored && <p className="notice" role="status">The previous timer expired or could not be read. Your saved walks are unchanged.</p>}
+          {walk.session && <WalkCompanion key={walk.session.startedAtMs} session={walk.session}
+            showStop={sameWalk} unavailable={walk.unavailable} onChange={walk.update} onFocusStop={onFocusStop} />}
 
           <section className="step step-1" aria-labelledby="step-1">
             <p className="hint">Plan with saved campus routes and estimated times.{' '}
@@ -426,12 +463,8 @@ export default function App() {
                 onLogged={refreshLogs}
                 onSave={saveCurrent}
                 saved={savedPlans.some((s) => s.hash === shareHash)}
-                walking={walk.session?.plan.id === selected.id && walk.session.finishedAtMs === undefined}
-                onWalk={() => {
-                  // The live timer runs on the real clock, so a previewed departure cannot be walked.
-                  if (previewNow) notify('That is a preview time. Choose “Plan from now” to walk it live.')
-                  else walk.start(selected, dataset.starts.find((s) => s.nodeId === selected.startNodeId)?.name ?? startName)
-                }}
+                walking={!!walk.session}
+                onWalk={startWalk}
               />
             </section>
           )}

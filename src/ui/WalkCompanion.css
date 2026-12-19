@@ -50,3 +50,7 @@
 
   .companion-track .seg i { transition: none; }
 }
+
+.timer-map { display: flex; gap: 6px; min-height: 44px; align-items: center; justify-self: start; }
+.companion:focus { outline: none; }
+.companion:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
