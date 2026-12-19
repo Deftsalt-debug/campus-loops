@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { DatasetError, loadDataset } from './core/dataset/load'
 import { googleMapsSearchUrl } from './core/export/googleMaps'
 import { isLivePlaceId, liveIdsIn, type LiveVenue } from './core/livePlaces'
-import { plan, rebuildPlan } from './core/planner/plan'
+import { preparePlanner } from './core/planner/plan'
 import { decodeShare, encodeShare } from './core/share'
 import { toIst } from './core/time/clock'
 import type { Dataset, Place, PlanResult } from './core/types'
@@ -176,14 +176,15 @@ export default function App() {
     ? 'Choose a budget between ₹0 and ₹100,000.' : null
   const previewError = form?.previewAt && !fromIstInput(form.previewAt) ? 'Choose a valid date and time.' : null
 
+  const planner = useMemo(() => dataset ? preparePlanner(dataset) : null, [dataset])
   const result: PlanResult | null = useMemo(() => {
-    if (!dataset || !deferredForm || !(deferredForm.durationMin >= 30 && deferredForm.durationMin <= 90)) return null
+    if (!planner || !deferredForm || !(deferredForm.durationMin >= 30 && deferredForm.durationMin <= 90)) return null
     if (!Number.isFinite(deferredForm.budgetInr) || deferredForm.budgetInr < 0 || deferredForm.budgetInr > 100000 || (deferredForm.previewAt && !fromIstInput(deferredForm.previewAt))) return null
     if (shared?.blocked || liveBlocked) return null
     const request = toRequest(deferredForm)
-    return shared?.planId ? rebuildPlan(dataset, request, now, shared.planId) : plan(dataset, request, now)
+    return planner(request, now, shared?.planId || null)
     // `now` changes every 30 s; planning is fast enough to simply re-run.
-  }, [dataset, deferredForm, shared, now, liveBlocked])
+  }, [planner, deferredForm, shared, now, liveBlocked])
 
   const plans = useMemo(() => result?.plans ?? [], [result])
   // The card a person taps answers immediately; the map and itinerary follow in
