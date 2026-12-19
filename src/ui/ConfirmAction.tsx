@@ -17,17 +17,34 @@ export function ConfirmAction({ label, warning, onConfirm, disabled }: Props) {
   }
   return (
     <>
-      <button type="button" className="btn ghost" ref={trigger} disabled={disabled}
-        aria-expanded={waiting} onClick={() => setWaiting(!waiting)}>{label}</button>
+      <button
+        type="button"
+        className="btn ghost"
+        ref={trigger}
+        disabled={disabled}
+        aria-expanded={waiting}
+        onClick={() => setWaiting(!waiting)}
+      >
+        {label}
+      </button>
       {waiting && (
         <div className="notice" role="group" aria-label={label}>
           <p role="alert">{warning}</p>
           <div className="row">
-            <button type="button" className="btn" onClick={close}>Cancel</button>
-            <button type="button" className="btn" disabled={disabled} onClick={() => {
-              close()
-              onConfirm()
-            }}>Confirm {label.toLowerCase()}</button>
+            <button type="button" className="btn" onClick={close}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={disabled}
+              onClick={() => {
+                close()
+                onConfirm()
+              }}
+            >
+              Confirm {label.toLowerCase()}
+            </button>
           </div>
         </div>
       )}

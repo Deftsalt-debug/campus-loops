@@ -1,20 +1,18 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DatasetError, loadDataset } from './core/dataset/load'
 import { googleMapsSearchUrl } from './core/export/googleMaps'
-import { isLivePlaceId, liveIdsIn, type LiveVenue } from './core/livePlaces'
-import { preparePlanner } from './core/planner/plan'
-import { decodeShare, encodeShare, walkUrl } from './core/share'
+import { isLivePlaceId, type LiveVenue } from './core/livePlaces'
+import { decodeShare } from './core/share'
 import { toIst } from './core/time/clock'
-import type { Dataset, Place, PlanResult } from './core/types'
+import type { Dataset, Place } from './core/types'
 import { listLogs } from './storage/calibrationLog'
 import { listSavedPlans, removeSavedPlan, savePlan } from './storage/savedPlans'
 import { AboutPanel } from './ui/AboutPanel'
 import { Drawer, type DrawerTab } from './ui/Drawer'
 import { ripple } from './ui/effects'
 import { FieldNotebook } from './ui/FieldNotebook'
-import { fromIstInput, istInputValue } from './ui/format'
-import { useGoogle } from './ui/google/useGoogle'
-import { useLiveStops } from './ui/google/useLiveStops'
+import { istInputValue } from './ui/format'
+import { usePlanning, type SharedSelection } from './ui/usePlanning'
 import { useMediaQuery } from './ui/hooks'
 import { Icon, LoopMark } from './ui/icons'
 import { MapDock } from './ui/MapDock'
@@ -43,35 +41,6 @@ const REASON: Record<string, string> = {
   window: 'end of pilot hours',
 }
 
-function useNow(intervalMs: number) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const refresh = () => setNow(new Date())
-    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
-    const t = setInterval(refresh, intervalMs)
-    // Mobile browsers suspend timers in the background. Recheck deadlines as
-    // soon as someone returns to the app, rather than showing a stale walk.
-    window.addEventListener('focus', refresh)
-    window.addEventListener('pageshow', refresh)
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      clearInterval(t)
-      window.removeEventListener('focus', refresh)
-      window.removeEventListener('pageshow', refresh)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [intervalMs])
-  return {now,refresh:()=>{
-    const at = new Date()
-    setNow(at)
-    return at
-  }}
-}
-
-/** Places named by a generated plan ID such as "g:a.b"; curated walks name none. */
-const planStops = (planId: string | undefined) =>
-  planId && (planId.startsWith('g:') || planId.startsWith('l:')) ? planId.slice(2).split('.') : []
-
 function showSection(id:string) {
   const target=document.getElementById(id)
   target?.focus({preventScroll:true})
@@ -84,7 +53,7 @@ export default function App() {
   const [baseDataset, setDataset] = useState<Dataset | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
-  const [shared, setShared] = useState<{ planId: string; note: string | null; blocked?: boolean } | null>(null)
+  const [shared, setShared] = useState<SharedSelection | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [focus, setFocus] = useState<StopFocus | null>(null)
@@ -96,10 +65,13 @@ export default function App() {
   const [logCount, setLogCount] = useState(() => listLogs().length)
   const [savedPlans, setSavedPlans] = useState(listSavedPlans)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const {now:realNow,refresh:refreshTime} = useNow(30_000)
   // The panel and map sit side by side from this width; below it they stack.
   const wide = useMediaQuery('(min-width: 960px)')
-  const google = useGoogle(baseDataset)
+  const {
+    budgetError, chosen, dataset, deferredForm, durationError, google, live, liveBlocked,
+    now, pending, planner, plans, previewError, previewNow, realNow, refreshTime, result,
+    selected, selectedIndex, shareHash, shareUrl, startSec,
+  } = usePlanning(baseDataset, form, shared, selectedId)
 
   const applyLink = useCallback((ds: Dataset, hash: string) => {
     const decoded = decodeShare(hash)
@@ -164,67 +136,8 @@ export default function App() {
     setShared(null) // editing leaves shared-link mode
   }, [])
 
-  // ---- Plan (deferred so typing and tapping stay instant) ----
-  const deferredForm = useDeferredValue(form)
-  const pending = form !== deferredForm
-
-  // Google Maps places a walk relies on load first; both the current and the
-  // deferred form count, so a stop is never missing while planning catches up.
-  const neededLive = useMemo(() => liveIdsIn([
-    ...(form?.required ?? []), ...Object.keys(form?.dwellOverridesMin ?? {}),
-    ...(deferredForm?.required ?? []), ...Object.keys(deferredForm?.dwellOverridesMin ?? {}),
-    ...planStops(shared?.planId),
-  ]), [form, deferredForm, shared])
-  const live = useLiveStops(baseDataset, google, neededLive)
-  const dataset = live.dataset
-  const liveBlocked = live.loading || live.errors.length > 0
-  // Stable unless the preview time or the 30-second clock changes, so hovering doesn't re-plan.
-  const previewAt = deferredForm?.previewAt ?? ''
-  const previewNow = useMemo(() => previewAt ? fromIstInput(previewAt) : null, [previewAt])
-  const now = previewNow ?? realNow
-  const durationError =
-    form && !(form.durationMin >= 30 && form.durationMin <= 90) ? 'Choose between 30 and 90 minutes.' : null
-  const budgetError = form && !(Number.isFinite(form.budgetInr) && form.budgetInr >= 0 && form.budgetInr <= 100000)
-    ? 'Choose a budget between ₹0 and ₹100,000.' : null
-  const previewError = form?.previewAt && !fromIstInput(form.previewAt) ? 'Choose a valid date and time.' : null
-
-  const planner = useMemo(() => dataset ? preparePlanner(dataset) : null, [dataset])
-  const result: PlanResult | null = useMemo(() => {
-    if (!planner || !deferredForm || !(deferredForm.durationMin >= 30 && deferredForm.durationMin <= 90)) return null
-    if (!Number.isFinite(deferredForm.budgetInr) || deferredForm.budgetInr < 0 || deferredForm.budgetInr > 100000 || (deferredForm.previewAt && !fromIstInput(deferredForm.previewAt))) return null
-    if (shared?.blocked || liveBlocked) return null
-    const request = toRequest(deferredForm)
-    return planner(request, now, shared?.planId || null)
-    // `now` changes every 30 s; planning is fast enough to simply re-run.
-  }, [planner, deferredForm, shared, now, liveBlocked])
-
-  const plans = useMemo(() => result?.plans ?? [], [result])
-  // The card a person taps answers immediately; the map and itinerary follow in
-  // a deferred render, so the press paints first and the heavier work never delays it.
-  const deferredSelectedId = useDeferredValue(selectedId)
-  // If the chosen plan disappears (inputs changed), fall back to the best one.
-  const chosen = plans.find((p) => p.id === selectedId) ?? plans[0] ?? null
-  const selected = plans.find((p) => p.id === deferredSelectedId) ?? plans[0] ?? null
-  const selectedIndex = selected ? plans.indexOf(selected) : -1
   const activeFocus = focus && focus.planId === selected?.id ? focus : null
 
-  // Keep the address bar as a shareable link to the selected plan.
-  const shareHash = dataset && deferredForm && selected
-    ? encodeShare({
-        datasetVersion: dataset.datasetVersion,
-        request: toRequest(deferredForm),
-        planId: selected.id,
-        ...(deferredForm.previewAt ? { at: now.toISOString() } : {}),
-      })
-    : ''
-  useEffect(() => {
-    const url = `${window.location.pathname}${window.location.search}${shareHash}`
-    if (!dataset || !form || shared || form !== deferredForm) return
-    if (window.location.hash !== shareHash) window.history.replaceState(null, '', url)
-  }, [shareHash, dataset, form, deferredForm, shared])
-  const shareUrl = walkUrl(window.location,shareHash)
-
-  const startSec = result?.context ? toIst(now).secondOfDay : null
   const onSelect = useCallback((id: string) => {
     setSelectedId(id)
     setHoveredId(null)
