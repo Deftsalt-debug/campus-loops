@@ -63,15 +63,14 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
   const [searchOpen, setSearchOpen] = useState(false)
   const [category, setCategory] = useState<PlaceCategory | 'all'>('all')
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
-  const [fallback, setFallback] = useState<string | null>(null)
   const [noticeClosed, setNoticeClosed] = useState(false)
   const [live, setLive] = useState<LiveSelection | null>(null)
   const [suggestions, setSuggestions] = useState<Suggestions>(NO_SUGGESTIONS)
-  const [pins, setPins] = useState<{ category: PlaceCategory; venues: LiveVenue[]; error: string | null } | null>(null)
+  const [pins, setPins] = useState<{ category: PlaceCategory; venues: LiveVenue[]; error: string | null; loading:boolean } | null>(null)
   const searchField = useRef<HTMLInputElement>(null)
   const liveRequest = useRef(0)
-  const googleMap = google.status === 'ready' && !fallback ? google : null
-  const googleWaiting = google.status === 'loading' && !fallback
+  const googleMap = google.status === 'ready' ? google : null
+  const googleWaiting = google.status === 'loading'
   const matches = useMemo(() => findCampusPlaces(map.dataset.places, query, category), [map.dataset.places, query, category])
   const visiblePlaceIds = useMemo(() => findCampusPlaces(map.dataset.places, '', category).map((place) => place.id), [map.dataset.places, category])
   const place = map.dataset.places.find((item) => item.id === selectedPlaceId)
@@ -119,12 +118,12 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
   }, [openLive, wide, expanded])
 
   // Live suggestions, debounced so typing does not spend one request per key.
-  const liveQuery = googleMap && query.trim().length >= 2 ? query.trim() : ''
+  const liveQuery = searchOpen && googleMap && query.trim().length >= 2 ? query.trim() : ''
   useEffect(() => {
     if (!liveQuery || google.status !== 'ready') return
     let active = true
     const timer = window.setTimeout(() => {
-      setSuggestions((current) => ({ ...current, query: liveQuery, loading: true, error: null }))
+      setSuggestions({...NO_SUGGESTIONS, query:liveQuery,loading:true})
       google.live.suggest(liveQuery)
         .then((items) => { if (active) setSuggestions({ query: liveQuery, items, loading: false, error: null }) })
         .catch((error: unknown) => {
@@ -133,6 +132,10 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
     }, 320)
     return () => { active = false; window.clearTimeout(timer) }
   }, [liveQuery, google])
+  useEffect(() => {
+    // Ignore a late detail response after changing the route or map provider.
+    liveRequest.current++
+  }, [map.selectedId, google.status])
   const shownSuggestions = liveQuery && suggestions.query === liveQuery ? suggestions : liveQuery ? { ...NO_SUGGESTIONS, loading: true } : NO_SUGGESTIONS
   const savedGoogleIds = useMemo(() => new Set(map.dataset.places.map((place) => googlePlaceIdOf(place.id)).filter(Boolean)), [map.dataset.places])
   const liveItems = shownSuggestions.items.filter((item) => !savedGoogleIds.has(item.placeId))
@@ -147,13 +150,15 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
 
   // Category chips also list popular Google venues of that kind around campus.
   const pickCategory = (item: PlaceCategory | 'all') => {
+    liveRequest.current++
+    setLive(null)
     setCategory(item); setSelectedPlaceId(null); setSearchOpen(false)
-    if (item === 'all' || item === 'waypoint' || google.status !== 'ready' || fallback) { setPins(null); return }
-    setPins({ category: item, venues: NO_PINS, error: null })
+    if (item === 'all' || item === 'waypoint' || google.status !== 'ready') { setPins(null); return }
+    setPins({ category: item, venues: NO_PINS, error: null,loading:true })
     google.live.nearby(item)
-      .then((venues) => setPins((current) => current?.category === item ? { category: item, venues, error: null } : current))
+      .then((venues) => setPins((current) => current?.category === item ? {category:item,venues,error:null,loading:false} : current))
       .catch((error: unknown) => setPins((current) => current?.category === item
-        ? { category: item, venues: NO_PINS, error: error instanceof LiveLimitError ? error.message : 'Google Maps places could not be loaded.' } : current))
+        ? {category:item,venues:NO_PINS,loading:false,error:error instanceof LiveLimitError ? error.message : 'Google Maps places could not be loaded.' } : current))
   }
   const livePins = googleMap && pins ? pins.venues : NO_PINS
   const liveVenue = live?.status === 'ready' ? live.venue : null
@@ -295,7 +300,7 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
           ))}
         </div>
         {googleMap && pins && !searchOpen && <p className="map-live-status" role="status">
-          {pins.error ?? (pins.venues.length ? `${pins.venues.length} popular ${LIVE_KINDS[pins.category as keyof typeof LIVE_KINDS]} spots from Google Maps` : `Finding ${LIVE_KINDS[pins.category as keyof typeof LIVE_KINDS]} spots on Google Maps…`)}
+          {pins.error ?? (pins.venues.length ? `${pins.venues.length} popular ${LIVE_KINDS[pins.category as keyof typeof LIVE_KINDS]} spots from Google Maps` : pins.loading ? `Finding ${LIVE_KINDS[pins.category as keyof typeof LIVE_KINDS]} spots on Google Maps…` : 'No matching Google Maps places nearby.')}
         </p>}
         {searchOpen && <div className="map-search-results" id="map-search-results">
           <div className="map-search-heading"><span>{liveQuery ? `${named.length} saved campus place${named.length === 1 ? '' : 's'}` : `${matches.length} campus places`}</span><button type="button" aria-label="Close map search results" onClick={() => setSearchOpen(false)}><Icon name="close" size={16} /></button></div>
@@ -324,18 +329,18 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
           <Icon name={full ? 'collapse' : 'expand'} size={16} />
         </button>
       )}
-      {googleMap ? <Suspense fallback={googleLoading}><GoogleRouteMap {...map} libs={googleMap.libs} mapId={googleMap.mapId} onFatal={setFallback}
+      {googleMap ? <Suspense fallback={googleLoading}><GoogleRouteMap {...map} libs={googleMap.libs} mapId={googleMap.mapId} onFatal={googleMap.onMapFailure}
           touchPan={touchPan} refitKey={refitKey} campusKey={campusKey}
           selectedPlaceId={selectedPlaceId} onSelectPlace={choosePlace} visiblePlaceIds={visiblePlaceIds}
           livePins={livePins} selectedLive={liveVenue} onSelectGooglePlace={onSelectGooglePlace} /></Suspense>
         : googleWaiting ? googleLoading
         : <RouteMap {...map} touchPan={touchPan} refitKey={refitKey} campusKey={campusKey}
           selectedPlaceId={selectedPlaceId} onSelectPlace={choosePlace} visiblePlaceIds={visiblePlaceIds} />}
-      {(fallback || google.status === 'failed') && !noticeClosed && !searchOpen && <div className="map-fallback" role="status">
-        <p>{fallback ?? (google.status === 'failed' ? google.message : '')}</p>
+      {google.status === 'failed' && !noticeClosed && !searchOpen && <div className="map-fallback" role="status">
+        <p>{google.message}</p>
         <button type="button" aria-label="Dismiss map notice" onClick={() => setNoticeClosed(true)}><Icon name="close" size={16} /></button>
       </div>}
-      {live ? <LiveCard live={live} now={now} required={live.status === 'ready' && live.conversion.ok ? requiredPlaceIds.includes(live.conversion.place.id) : false}
+      {googleMap && live ? <LiveCard live={live} now={now} required={live.status === 'ready' && live.conversion.ok ? requiredPlaceIds.includes(live.conversion.place.id) : false}
         fullStops={fullStops} canAdd={Boolean(onAddLivePlace)}
         onAdd={(venue, item) => onAddLivePlace?.(venue, item)}
         onRemove={(id) => onTogglePlace?.(id)}

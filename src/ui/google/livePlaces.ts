@@ -2,11 +2,11 @@ import type { LiveVenue } from '../../core/livePlaces'
 import type { Dataset, LatLng, PlaceCategory } from '../../core/types'
 import { LiveLimitError, SESSION_LIMITS } from './limits'
 
-// Results are cached only in memory for this page, as Google's terms require.
+// Page-scoped lookups. Keep listing data out of device storage.
 
-/** Pro-tier fields only: enough to draw a pin and name it. */
+/** Fields used by the map pins. */
 const PIN_FIELDS = ['id', 'displayName', 'location', 'types', 'primaryType', 'businessStatus']
-/** One Enterprise-tier request per venue opened, for hours and price. */
+/** Request detailed fields only after a venue is opened. */
 const DETAIL_FIELDS = [...PIN_FIELDS, 'formattedAddress', 'googleMapsURI', 'regularOpeningHours', 'priceLevel', 'priceRange', 'rating', 'userRatingCount']
 
 const NEARBY_TYPES: Record<Exclude<PlaceCategory, 'waypoint'>, string[]> = {
@@ -107,13 +107,13 @@ export class LivePlaces {
   }
 
   /** Autocomplete within the campus area. One session token covers typing until a place is opened. */
-  suggest(query: string): Promise<LiveSuggestion[]> {
+  async suggest(query: string): Promise<LiveSuggestion[]> {
     const text = query.trim().replace(/\s+/g, ' ').slice(0, 120)
     if (text.length < 2) return Promise.resolve([])
     const key = text.toLowerCase()
     const cached = this.suggestions.get(key)
     if (cached) return cached
-    try { this.spend('suggest') } catch (error) { return Promise.reject(error) }
+    this.spend('suggest')
     this.token ??= new this.lib.AutocompleteSessionToken()
     const request = this.lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
       input: text,
@@ -136,15 +136,24 @@ export class LivePlaces {
       }]
     }))
     this.suggestions.set(key, request)
-    request.catch(() => this.suggestions.delete(key))
+    request.catch(() => {
+      // A failed request from the previous session can settle after new typing.
+      if (this.suggestions.get(key) === request) this.suggestions.delete(key)
+    })
     return request
   }
 
   /** Full details for one venue: hours, price and rating. Ends any autocomplete session. */
-  venue(placeId: string, prediction?: google.maps.places.PlacePrediction): Promise<LiveVenue> {
+  async venue(placeId: string, prediction?: google.maps.places.PlacePrediction): Promise<LiveVenue> {
     const cached = this.details.get(placeId)
-    if (cached) return cached
-    try { this.spend('details') } catch (error) { return Promise.reject(error) }
+    if (cached) {
+      if (prediction) {
+        this.token = null
+        this.suggestions.clear()
+      }
+      return cached
+    }
+    this.spend('details')
     const place = prediction ? prediction.toPlace() : new this.lib.Place({ id: placeId })
     if (prediction) {
       // The session token is attached to this first fetchFields call; a new
@@ -162,11 +171,11 @@ export class LivePlaces {
     return request
   }
 
-  /** Popular venues of one kind around campus, without paid detail fields. */
-  nearby(category: Exclude<PlaceCategory, 'waypoint'>): Promise<LiveVenue[]> {
+  /** Popular venues of one kind around campus, without hours or price details. */
+  async nearby(category: Exclude<PlaceCategory, 'waypoint'>): Promise<LiveVenue[]> {
     const cached = this.nearbyLists.get(category)
     if (cached) return cached
-    try { this.spend('nearby') } catch (error) { return Promise.reject(error) }
+    this.spend('nearby')
     const request = this.lib.Place.searchNearby({
       fields: PIN_FIELDS,
       includedTypes: NEARBY_TYPES[category],

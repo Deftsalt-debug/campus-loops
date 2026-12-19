@@ -134,6 +134,17 @@ test('Google map draws walks, finds live venues and plans to them', async ({ pag
   expect(decodeURIComponent(new URL(page.url()).hash)).toContain(`g_${SNACK}`)
   expect((await requests(page)).details).toBe(1)
 
+  await page.getByRole('button',{name:'Save',exact:true}).click()
+  await page.getByRole('button',{name:'Walk it now with a live timer'}).click()
+  await expect(page.getByRole('region',{name:'Walk in progress'})).toBeVisible()
+  const storage=await page.evaluate(()=>[localStorage.getItem('campus-loops-saved-v1'),sessionStorage.getItem('campus-loops:walk-session')])
+  for(const entry of storage){
+    expect(entry).toContain(SNACK)
+    expect(entry).not.toContain('The Snack Shack')
+    expect(entry).not.toContain('regularOpeningHours')
+  }
+  await page.getByRole('button',{name:'End walk'}).click()
+
   // The shared link reloads Google's details and rebuilds the same walk.
   const shared = page.url()
   await page.goto('about:blank')
@@ -223,4 +234,25 @@ test('a rejected Google key falls back to the free street map', async ({ page },
   await page.getByRole('button', { name: 'Dismiss map notice', exact: true }).click()
   await expect(page.locator('.map-fallback')).toHaveCount(0)
   expect(observed.errors).toEqual([])
+})
+
+test('an empty nearby list settles and a dismissed search spends no extra request', async ({page})=>{
+  await useFakeGoogle(page)
+  await openGoogleMap(page)
+  await page.evaluate(async ()=>{
+    const provider=window as typeof window & {__fakeGoogle:{requests:{nearby:number}}}
+    const lib=await google.maps.importLibrary('places') as google.maps.PlacesLibrary
+    lib.Place.searchNearby=async()=>{
+      provider.__fakeGoogle.requests.nearby++
+      return {places:[]}
+    }
+  })
+  await page.getByRole('group',{name:'Places on the map'}).getByRole('button',{name:'Outdoors'}).click()
+  await expect(page.locator('.map-live-status')).toHaveText('No matching Google Maps places nearby.')
+  await mapSearch(page).fill('unfinished query')
+  await page.keyboard.press('Escape')
+  // Let another search finish past the debounce interval.
+  await mapSearch(page).fill('book hub')
+  await expect(page.getByRole('list',{name:'Google Maps places'})).toContainText('Manipal Book Hub')
+  expect((await requests(page)).autocomplete).toBe(1)
 })
