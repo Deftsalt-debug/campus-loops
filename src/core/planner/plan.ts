@@ -280,10 +280,14 @@ function diagnose(
   const neither = run({ availableSec: Infinity, budgetInr: Infinity });
   if (neither.length > 0) {
     const minNeededMin = Math.ceil(Math.min(...neither.map((it) => it.totalSec)) / 60);
-    const minSpendInr = Math.min(...neither.map((it) => it.spendHighInr));
+    // The cheapest walk can take longer than the fastest. Quote a pair that
+    // actually occurs together within the same whole-minute allowance.
+    const minSpendInr = Math.min(...neither
+      .filter((it) => it.totalSec <= minNeededMin * 60)
+      .map((it) => it.spendHighInr));
     return {
       code: 'TIME_AND_BUDGET',
-      message: `Both time and budget are too tight. Suitable plans need at least ${minNeededMin} minutes and up to ₹${minSpendInr} per person.`,
+      message: `Both time and budget are too tight. The shortest option found needs ${minNeededMin} minutes and up to ₹${minSpendInr} per person.`,
       minNeededMin,
       minSpendInr,
     };
