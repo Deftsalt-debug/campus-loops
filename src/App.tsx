@@ -1,24 +1,23 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DatasetError, loadDataset } from './core/dataset/load'
 import { googleMapsSearchUrl } from './core/export/googleMaps'
-import { isLivePlaceId, liveIdsIn, type LiveVenue } from './core/livePlaces'
-import { plan, rebuildPlan } from './core/planner/plan'
-import { decodeShare, encodeShare } from './core/share'
+import { isLivePlaceId, type LiveVenue } from './core/livePlaces'
+import { decodeShare } from './core/share'
 import { toIst } from './core/time/clock'
-import type { Dataset, Place, PlanResult } from './core/types'
+import type { Dataset, Place } from './core/types'
 import { listLogs } from './storage/calibrationLog'
 import { listSavedPlans, removeSavedPlan, savePlan } from './storage/savedPlans'
 import { AboutPanel } from './ui/AboutPanel'
 import { Drawer, type DrawerTab } from './ui/Drawer'
 import { ripple } from './ui/effects'
 import { FieldNotebook } from './ui/FieldNotebook'
-import { fromIstInput, istInputValue } from './ui/format'
-import { useGoogle } from './ui/google/useGoogle'
-import { useLiveStops } from './ui/google/useLiveStops'
+import { istInputValue } from './ui/format'
+import { usePlanning, type SharedSelection } from './ui/usePlanning'
 import { useMediaQuery } from './ui/hooks'
 import { Icon, LoopMark } from './ui/icons'
 import { MapDock } from './ui/MapDock'
 import { toggleRequiredPlace } from './ui/campusPlaces'
+import { routeName } from './ui/outing'
 import { OutingBuilder } from './ui/OutingBuilder'
 import { PlanComparison } from './ui/PlanComparison'
 import { initialForm, sharedForm, toRequest, type FormState } from './ui/planningState'
@@ -27,6 +26,7 @@ import { SavedWalks } from './ui/SavedWalks'
 import { WalkChooser } from './ui/WalkChooser'
 import { WalkCompanion } from './ui/WalkCompanion'
 import { WalkDetail } from './ui/WalkDetail'
+import { savedTitle } from './storage/walkSession'
 import { useWalkSession } from './ui/walkSession'
 
 const DATASETS = {
@@ -41,30 +41,11 @@ const REASON: Record<string, string> = {
   window: 'end of pilot hours',
 }
 
-function useNow(intervalMs: number): Date {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const refresh = () => setNow(new Date())
-    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
-    const t = setInterval(refresh, intervalMs)
-    // Mobile browsers suspend timers in the background. Recheck deadlines as
-    // soon as someone returns to the app, rather than showing a stale walk.
-    window.addEventListener('focus', refresh)
-    window.addEventListener('pageshow', refresh)
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      clearInterval(t)
-      window.removeEventListener('focus', refresh)
-      window.removeEventListener('pageshow', refresh)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [intervalMs])
-  return now
+function showSection(id:string) {
+  const target=document.getElementById(id)
+  target?.focus({preventScroll:true})
+  target?.scrollIntoView({block:'start',behavior:smooth()})
 }
-
-/** Places named by a generated plan ID such as "g:a.b"; curated walks name none. */
-const planStops = (planId: string | undefined) =>
-  planId && (planId.startsWith('g:') || planId.startsWith('l:')) ? planId.slice(2).split('.') : []
 
 const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 
@@ -72,7 +53,7 @@ export default function App() {
   const [baseDataset, setDataset] = useState<Dataset | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
-  const [shared, setShared] = useState<{ planId: string; note: string | null; blocked?: boolean } | null>(null)
+  const [shared, setShared] = useState<SharedSelection | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [focus, setFocus] = useState<StopFocus | null>(null)
@@ -84,10 +65,13 @@ export default function App() {
   const [logCount, setLogCount] = useState(() => listLogs().length)
   const [savedPlans, setSavedPlans] = useState(listSavedPlans)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const realNow = useNow(30_000)
   // The panel and map sit side by side from this width; below it they stack.
   const wide = useMediaQuery('(min-width: 960px)')
-  const google = useGoogle(baseDataset)
+  const {
+    budgetError, chosen, dataset, deferredForm, durationError, google, live, liveBlocked,
+    now, pending, planner, plans, previewError, previewNow, realNow, refreshTime, result,
+    selected, selectedIndex, shareHash, shareUrl, startSec,
+  } = usePlanning(baseDataset, form, shared, selectedId)
 
   const applyLink = useCallback((ds: Dataset, hash: string) => {
     const decoded = decodeShare(hash)
@@ -152,66 +136,8 @@ export default function App() {
     setShared(null) // editing leaves shared-link mode
   }, [])
 
-  // ---- Plan (deferred so typing and tapping stay instant) ----
-  const deferredForm = useDeferredValue(form)
-  const pending = form !== deferredForm
-
-  // Google Maps places a walk relies on load first; both the current and the
-  // deferred form count, so a stop is never missing while planning catches up.
-  const neededLive = useMemo(() => liveIdsIn([
-    ...(form?.required ?? []), ...Object.keys(form?.dwellOverridesMin ?? {}),
-    ...(deferredForm?.required ?? []), ...Object.keys(deferredForm?.dwellOverridesMin ?? {}),
-    ...planStops(shared?.planId),
-  ]), [form, deferredForm, shared])
-  const live = useLiveStops(baseDataset, google, neededLive)
-  const dataset = live.dataset
-  const liveBlocked = live.loading || live.errors.length > 0
-  // Stable unless the preview time or the 30-second clock changes, so hovering doesn't re-plan.
-  const previewAt = deferredForm?.previewAt ?? ''
-  const previewNow = useMemo(() => previewAt ? fromIstInput(previewAt) : null, [previewAt])
-  const now = previewNow ?? realNow
-  const durationError =
-    form && !(form.durationMin >= 30 && form.durationMin <= 90) ? 'Choose between 30 and 90 minutes.' : null
-  const budgetError = form && !(Number.isFinite(form.budgetInr) && form.budgetInr >= 0 && form.budgetInr <= 100000)
-    ? 'Choose a budget between ₹0 and ₹100,000.' : null
-  const previewError = form?.previewAt && !fromIstInput(form.previewAt) ? 'Choose a valid date and time.' : null
-
-  const result: PlanResult | null = useMemo(() => {
-    if (!dataset || !deferredForm || !(deferredForm.durationMin >= 30 && deferredForm.durationMin <= 90)) return null
-    if (!Number.isFinite(deferredForm.budgetInr) || deferredForm.budgetInr < 0 || deferredForm.budgetInr > 100000 || (deferredForm.previewAt && !fromIstInput(deferredForm.previewAt))) return null
-    if (shared?.blocked || liveBlocked) return null
-    const request = toRequest(deferredForm)
-    return shared?.planId ? rebuildPlan(dataset, request, now, shared.planId) : plan(dataset, request, now)
-    // `now` changes every 30 s; planning is fast enough to simply re-run.
-  }, [dataset, deferredForm, shared, now, liveBlocked])
-
-  const plans = useMemo(() => result?.plans ?? [], [result])
-  // The card a person taps answers immediately; the map and itinerary follow in
-  // a deferred render, so the press paints first and the heavier work never delays it.
-  const deferredSelectedId = useDeferredValue(selectedId)
-  // If the chosen plan disappears (inputs changed), fall back to the best one.
-  const chosen = plans.find((p) => p.id === selectedId) ?? plans[0] ?? null
-  const selected = plans.find((p) => p.id === deferredSelectedId) ?? plans[0] ?? null
-  const selectedIndex = selected ? plans.indexOf(selected) : -1
   const activeFocus = focus && focus.planId === selected?.id ? focus : null
 
-  // Keep the address bar as a shareable link to the selected plan.
-  const shareHash = dataset && deferredForm && selected
-    ? encodeShare({
-        datasetVersion: dataset.datasetVersion,
-        request: toRequest(deferredForm),
-        planId: selected.id,
-        ...(deferredForm.previewAt ? { at: now.toISOString() } : {}),
-      })
-    : ''
-  useEffect(() => {
-    const url = `${window.location.pathname}${window.location.search}${shareHash}`
-    if (!dataset || !form || shared || form !== deferredForm) return
-    if (window.location.hash !== shareHash) window.history.replaceState(null, '', url)
-  }, [shareHash, dataset, form, deferredForm, shared])
-  const shareUrl = `${window.location.origin}${window.location.pathname}${window.location.search}${shareHash}`
-
-  const startSec = result?.context ? toIst(now).secondOfDay : null
   const onSelect = useCallback((id: string) => {
     setSelectedId(id)
     setHoveredId(null)
@@ -221,14 +147,14 @@ export default function App() {
 
   // "Show on map" from the itinerary: on a phone the map is above, so bring it into view.
   useEffect(() => {
-    if (!activeFocus?.reveal || wide) return
+    if (!activeFocus?.reveal || activeFocus.source==='timer' || wide) return
     const dock = document.querySelector('.map-dock')
     if (!dock) return
     const r = dock.getBoundingClientRect()
     if (r.top < 0 || r.bottom > window.innerHeight) dock.scrollIntoView({ block: 'center', behavior: smooth() })
   }, [activeFocus, wide])
 
-  const selectedName = selected?.name
+  const selectedName = selected ? savedTitle(selected) : null
   const saveCurrent = useCallback(() => {
     if (!selectedName || !shareHash) return
     const status = savePlan({ hash: shareHash, name: selectedName, savedAt: new Date().toISOString() })
@@ -279,6 +205,31 @@ export default function App() {
   }
 
   const blocker = result?.blockers[0]
+  const sameWalk = !!walk.session && selected?.id === walk.session.plan.id &&
+    selected.startNodeId === walk.session.plan.startNodeId &&
+    (!walk.session.datasetVersion || walk.session.datasetVersion === dataset.datasetVersion)
+  const startWalk = () => {
+    if (walk.session) return showSection('walk-timer')
+    if (previewNow || form.previewAt) {
+      notify('This is a preview. Choose “Plan from now” to start the timer.')
+      return
+    }
+    if (!planner || !selected || pending || liveBlocked || selected !== chosen) {
+      notify('Wait for the route to finish updating.')
+      return
+    }
+    // A tight departure window can close between the last clock tick and this tap.
+    const at = refreshTime()
+    const current = planner(toRequest(form),at,selected.id)
+    if (!current.plans.length) {
+      notify(current.blockers[0]?.message ?? 'That walk is no longer available. Choose a new route.')
+      showSection('outings')
+      return
+    }
+    const verified = current.plans[0]
+    walk.start(verified, dataset.starts.find(s=>s.nodeId===verified.startNodeId)?.name ?? startName,
+      dataset.datasetVersion,at.getTime())
+  }
   const isDemo = dataset.isFixture
   const startName = dataset.starts.find((s) => s.id === (deferredForm ?? form).startId)?.name ?? 'Campus'
 
@@ -305,20 +256,29 @@ export default function App() {
             </nav>
           </header>
 
-          {walk.session && <WalkCompanion key={walk.session.startedAtMs} session={walk.session} onChange={walk.update} onFocusStop={onFocusStop} />}
+          {walk.ignored && <p className="notice" role="status">The previous timer expired or could not be read. Your saved walks are unchanged.</p>}
+          {walk.session && <WalkCompanion key={walk.session.startedAtMs} session={walk.session}
+            showStop={sameWalk} unavailable={walk.unavailable} onChange={walk.update} onFocusStop={onFocusStop} />}
 
-          <section className="step step-1" aria-labelledby="step-1">
-            <p className="hint">Plan with saved campus routes and estimated times.{' '}
-              <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">Check current places on Google Maps</a>.
+          <section id="controls" tabIndex={-1} className="step step-1" aria-labelledby="step-1">
+            <p className="hint">Routes and prices are estimates.{' '}
+              <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">Check venues on Google Maps</a>.
             </p>
             <h2 className="step-label" id="step-1"><span className="step-num" aria-hidden="true">1</span>Your outing</h2>
             <OutingBuilder dataset={dataset} state={form} onChange={update} durationError={durationError} budgetError={budgetError} previewError={previewError} liveSearch={google.status === 'ready'} />
+            {!wide && <div className="route-shortcuts">
+              <button type="button" className="btn primary" onClick={()=>showSection('outings')}>
+                {plans.length ? 'See '+plans.length+(plans.length===1?' walk':' walks') : 'Review options'} <Icon name="chevron" size={18}/>
+              </button>
+              {walk.session ? <button type="button" className="btn" onClick={()=>showSection('walk-timer')}><Icon name="clock" size={16}/>Timer</button>
+                : selected && <button type="button" className="btn" onClick={()=>showSection('itinerary')}>Itinerary <Icon name="arrow" size={16}/></button>}
+            </div>}
           </section>
 
           <MapDock
             wide={wide}
             pending={pending}
-            title={selected?.name ?? null}
+            title={selected ? routeName(selected) : null}
             subtitle={selected ? `Walk ${selectedIndex + 1} · from ${startName}` : 'Explore the neighbourhood'}
             dataset={dataset}
             plans={plans}
@@ -403,10 +363,14 @@ export default function App() {
             )}
 
             <WalkChooser dataset={dataset} plans={plans} selectedId={chosen?.id ?? null} linkedId={hoveredId} onSelect={onSelect} onHover={setHoveredId} />
+            {!wide && <div className="route-shortcuts">
+              <button type="button" className="btn" onClick={()=>showSection('controls')}><Icon name="sliders" size={16}/>Edit outing</button>
+              {selected && <button type="button" className="btn primary" onClick={()=>showSection('itinerary')}>Itinerary <Icon name="arrow" size={16}/></button>}
+            </div>}
           </section>
 
           {selected && startSec !== null && (
-            <section className="step step-3" aria-labelledby="step-3">
+            <section id="itinerary" tabIndex={-1} className="step step-3" aria-labelledby="step-3">
               <h2 className="step-label" id="step-3"><span className="step-num" aria-hidden="true">3</span>Head out</h2>
               <WalkDetail
                 key={selected.id}
@@ -425,12 +389,8 @@ export default function App() {
                 onLogged={refreshLogs}
                 onSave={saveCurrent}
                 saved={savedPlans.some((s) => s.hash === shareHash)}
-                walking={walk.session?.plan.id === selected.id && walk.session.finishedAtMs === undefined}
-                onWalk={() => {
-                  // The live timer runs on the real clock, so a previewed departure cannot be walked.
-                  if (previewNow) notify('That is a preview time. Choose “Plan from now” to walk it live.')
-                  else walk.start(selected, dataset.starts.find((s) => s.nodeId === selected.startNodeId)?.name ?? startName)
-                }}
+                walking={!!walk.session}
+                onWalk={startWalk}
               />
             </section>
           )}

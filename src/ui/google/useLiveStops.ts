@@ -67,15 +67,15 @@ export function useLiveStops(dataset: Dataset | null, google: GoogleState, neede
   }, [neededIds, google, dataset, attempt])
 
   const unavailable = google.status === 'off' || google.status === 'failed'
-  const places = useMemo(() => neededIds.flatMap((id) => {
+  const places = useMemo(() => unavailable ? [] : neededIds.flatMap((id) => {
     const entry = entries[id]
     return entry?.status === 'ready' ? [entry.place] : []
-  }), [neededIds, entries])
+  }), [neededIds, entries, unavailable])
   const merged = useMemo(() => dataset && withLivePlaces(dataset, places), [dataset, places])
   const errors = neededIds.flatMap((id) => {
     const entry = entries[id]
     if (entry?.status === 'error') return [{ id, message: entry.message }]
-    return !entry && unavailable ? [{ id, message: UNAVAILABLE }] : []
+    return unavailable ? [{ id, message: UNAVAILABLE }] : []
   })
   const loading = !unavailable && neededIds.some((id) => !entries[id])
   return { dataset: merged, loading, errors, register, retry }

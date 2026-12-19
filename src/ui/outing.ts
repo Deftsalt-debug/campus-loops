@@ -1,6 +1,6 @@
 import { DEFAULT_CONFIG } from '../core/planner/config'
 import { OCCASIONS } from '../core/planner/occasions'
-import type { Occasion } from '../core/types'
+import type { Occasion, Plan } from '../core/types'
 import type { FormState } from './planningState'
 
 // The outing is described as one sentence: "Out with friends from Tiger Circle
@@ -79,4 +79,13 @@ export function routeThumbnail(path: LatLng[], size = 44, pad = 5): RouteThumbna
   }
   const d = out.length === 1 ? `M${out[0][0]} ${out[0][1]}h0` : out.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('')
   return { d, start: out[0] }
+}
+
+
+/** Put the destination first when comparing generated routes in a narrow column. */
+export function routeName(plan: Plan): string {
+  if (plan.kind === 'curated') return plan.name
+  const stops = plan.visits.filter((visit) => visit.dwellSec > 0)
+  if (!stops.length) return plan.name
+  return stops.map((stop) => stop.name).join(' → ')
 }

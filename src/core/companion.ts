@@ -1,4 +1,11 @@
-import type { Plan } from './types';
+import type { Plan, Visit } from './types';
+
+/** The timer needs the visit clock, not route geometry or venue details. */
+export type CompanionPlan = Pick<Plan, 'id' | 'name' | 'totalSec' | 'availableSec' | 'bufferSec'> & {
+  /** Original route anchor. Older reduced timer snapshots may omit it. */
+  startNodeId?: string;
+  visits: Pick<Visit, 'name' | 'placeId' | 'arriveOffsetSec' | 'dwellSec'>[];
+};
 
 /**
  * The live walk companion turns a plan into a sequence of legs and answers,
@@ -24,7 +31,7 @@ export interface CompanionLeg {
  * Split a plan into walk and stop legs, ending with the return buffer.
  * Places the route only passes (no dwell) do not break a walking leg.
  */
-export function companionLegs(plan: Plan, startName: string): CompanionLeg[] {
+export function companionLegs(plan: CompanionPlan, startName: string): CompanionLeg[] {
   const legs: CompanionLeg[] = [];
   let cursor = 0;
   plan.visits.forEach((visit, index) => {
@@ -67,7 +74,7 @@ export interface CompanionStatus {
  *   read as still walking to it. Below the floor leg's start, the walker is
  *   simply in that leg with more than its planned time left.
  */
-export function companionStatus(plan: Plan, legs: CompanionLeg[], planSec: number, legFloor = 0): CompanionStatus {
+export function companionStatus(plan: CompanionPlan, legs: CompanionLeg[], planSec: number, legFloor = 0): CompanionStatus {
   const total = Math.max(plan.totalSec, 1);
   const at = Math.min(planSec, plan.totalSec);
   const backSec = plan.totalSec - plan.bufferSec;
@@ -97,7 +104,7 @@ export function companionStatus(plan: Plan, legs: CompanionLeg[], planSec: numbe
  * Positive `spareSec` is slack before the deadline once the return buffer is
  * kept; negative means the walk now overruns it.
  */
-export function companionSpareSec(plan: Plan, elapsedSec: number, planSec: number): number {
+export function companionSpareSec(plan: CompanionPlan, elapsedSec: number, planSec: number): number {
   const remainingSec = Math.max(0, plan.totalSec - planSec);
   return plan.availableSec - (elapsedSec + remainingSec);
 }

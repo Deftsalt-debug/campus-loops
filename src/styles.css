@@ -441,6 +441,15 @@ details.more[open] .more-body { animation: rise var(--t2) var(--ease-out); }
   .two { grid-template-columns: minmax(0, 1fr); }
 }
 
+@media (max-width: 366px) {
+  .brand { gap: 6px; }
+  .brand h1 { font-size: 1.04rem; }
+  .logo { display: none; }
+  .demo-pill svg { display: none; }
+  .demo-pill { margin-right: 0; gap: 0; }
+  .topbar { gap: 4px; }
+}
+
 /* Fingers need a full target even when the desktop version is compact. */
 @media (pointer: coarse) {
   .btn, .btn.small, .chip, .chip.small { min-height: 44px; }
@@ -453,4 +462,21 @@ details.more[open] .more-body { animation: rise var(--t2) var(--ease-out); }
   .chip[aria-pressed='true'], .walk[aria-pressed='true'], .mode[aria-checked='true'], .radio-item[aria-checked='true'], .token[aria-expanded='true'] { outline: 2px solid Highlight; }
   .switch input { appearance: auto; }
   .switch input::after { display: none; }
+}
+
+.route-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.route-shortcuts .btn { min-height: 46px; padding-inline: 8px; }
+.route-shortcuts .btn:only-child { grid-column: 1 / -1; }
+.step[tabindex="-1"]:focus:not(:focus-visible) { outline: 0; }
+.step[tabindex="-1"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
+@media (max-width: 959px) {
+  .panel { gap: 20px; }
+  .step-1 { gap: 12px; }
+  .step-1 .builder { gap: 10px; }
+  .step-1 .builder:not(:has(.tray.is-open, .tune-summary, .preview-notice)) { margin-bottom: -6px; }
+  .step-head .link-btn { min-height: 44px; }
 }

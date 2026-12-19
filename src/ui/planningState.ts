@@ -1,7 +1,7 @@
 import { OCCASIONS } from '../core/planner/occasions'
 import type { SharedPlan } from '../core/share'
 import type { Dataset, Occasion, Pace, PlanRequest } from '../core/types'
-import { istInputValue } from './format'
+import { fromIstInput, istInputValue } from './format'
 
 export interface FormState {
   startId: string
@@ -47,4 +47,14 @@ export function sharedForm(dataset: Dataset, shared: SharedPlan): FormState {
     required: [r.requiredPlaceIds[0] ?? '', r.requiredPlaceIds[1] ?? ''],
     backBy: r.backBy ?? '', previewAt: shared.at ? istInputValue(new Date(shared.at)) : '',
   }
+}
+
+/** Share these limits between the editable controls and the deferred route request. */
+export function inputErrors(form: FormState | null) {
+  const durationError = form && !(form.durationMin >= 30 && form.durationMin <= 90)
+    ? 'Choose between 30 and 90 minutes.' : null
+  const budgetError = form && !(Number.isFinite(form.budgetInr) && form.budgetInr >= 0 && form.budgetInr <= 100000)
+    ? 'Choose a budget between ₹0 and ₹100,000.' : null
+  const previewError = form?.previewAt && !fromIstInput(form.previewAt) ? 'Choose a valid date and time.' : null
+  return { durationError, budgetError, previewError }
 }

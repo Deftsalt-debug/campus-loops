@@ -427,3 +427,20 @@ describe('ranking and diversity', () => {
     expect(plan(fixture(), r, THU_10AM)).toEqual(plan(fixture(), r, THU_10AM));
   });
 });
+
+describe('combined constraints', () => {
+  it('quotes a single attainable time and price when the cheapest walk takes longer', () => {
+    const ds = tinyDataset(['s', 'near', 'far'], [
+      ...twoWay('near', 's', 'near', 600), ...twoWay('far', 's', 'far', 900),
+    ], [
+      {id:'near', nodeId:'near', spendLowInr:150, spendHighInr:200},
+      {id:'far', nodeId:'far', spendLowInr:50, spendHighInr:80},
+    ]);
+    const req = exactRequest({durationMin:30, budgetInr:0});
+    const blocker = plan(ds, req, THU_10AM).blockers[0];
+    expect(blocker.code).toBe('TIME_AND_BUDGET');
+    const retry = plan(ds, {...req, durationMin:blocker.minNeededMin!,budgetInr:blocker.minSpendInr!},THU_10AM);
+    expect(retry.plans.length).toBeGreaterThan(0);
+    expect(blocker).toMatchObject({ minNeededMin:35,minSpendInr:200 });
+  });
+});

@@ -2,7 +2,6 @@ name: Test and deploy
 
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -18,11 +17,6 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # Leave unset for the free OpenFreeMap street map.
-    env:
-      VITE_MAP_TILE_URL: ${{ vars.VITE_MAP_TILE_URL }}
-      VITE_MAP_TILE_ATTRIBUTION: ${{ vars.VITE_MAP_TILE_ATTRIBUTION }}
-      VITE_MAP_TILE_MAX_ZOOM: ${{ vars.VITE_MAP_TILE_MAX_ZOOM }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -35,6 +29,11 @@ jobs:
       - run: npm audit --audit-level=moderate
       # Lint, typecheck, every test, production build.
       - run: npm run verify
+      - name: Check routing parity and reproduce the saved campus graph offline
+        run: |
+          npm run benchmark
+          npm run data:osm
+          git diff --exit-code -- src/data/manipal-demo.json data/osm/
       # The demo data must still pass structural checks (it is expected to fail --production).
       - run: npm run data:check -- src/data/manipal-demo.json
       - name: Install browser QA runtime
@@ -46,9 +45,12 @@ jobs:
         run: npm run test:browser:google
       # Tests above use the free map. The published build adds the Google key
       # when one is configured; the stubbed suite covers that code path.
-      - name: Build the release with Google Maps
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.VITE_GOOGLE_MAPS_API_KEY != ''
+      - name: Build with configured release providers
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
+          VITE_MAP_TILE_URL: ${{ vars.VITE_MAP_TILE_URL }}
+          VITE_MAP_TILE_ATTRIBUTION: ${{ vars.VITE_MAP_TILE_ATTRIBUTION }}
+          VITE_MAP_TILE_MAX_ZOOM: ${{ vars.VITE_MAP_TILE_MAX_ZOOM }}
           VITE_GOOGLE_MAPS_API_KEY: ${{ vars.VITE_GOOGLE_MAPS_API_KEY }}
           VITE_GOOGLE_MAPS_MAP_ID: ${{ vars.VITE_GOOGLE_MAPS_MAP_ID }}
         run: npm run build

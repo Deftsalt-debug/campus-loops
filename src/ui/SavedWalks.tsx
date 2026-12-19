@@ -1,3 +1,4 @@
+import { ConfirmAction } from './ConfirmAction'
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { exportSavedPlans, importSavedPlans, MAX_BACKUP_BYTES, MAX_SAVED_PLANS, readSavedPlans, repairSavedPlans, SAVED_PLANS_KEY, type SavedPlan } from '../storage/savedPlans'
 import { download } from './format'
@@ -70,12 +71,14 @@ export function SavedWalks({ savedPlans, onOpen, onRemove, onImported, notify }:
       <p className="hint">Only on this device. Opening a saved walk checks it again. Preview walks keep their chosen date.</p>
       {storageStatus === 'corrupt' && <div className="notice" role="status">
         <p>Some saved data could not be read. Saving, removing and restoring are paused to protect it. Export readable walks first. Repair keeps readable walks and discards unreadable entries.</p>
-        <button type="button" className="btn" disabled={busy} onClick={() => {
-          const ok = repairSavedPlans()
-          setStorageStatus(readSavedPlans().status)
-          if (ok) onImported()
-          report(ok ? 'Saved walks repaired; readable walks were kept.' : 'Saved walks could not be repaired. Existing data has been kept unchanged.')
-        }}>Repair saved walks</button>
+        <ConfirmAction label="Repair saved walks" disabled={busy}
+          warning="Repair will permanently discard unreadable saved walks. Export the readable ones first."
+          onConfirm={() => {
+            const ok = repairSavedPlans()
+            setStorageStatus(readSavedPlans().status)
+            if (ok) onImported()
+            report(ok ? 'Saved walks repaired; readable walks were kept.' : 'Saved walks could not be repaired. Existing data has been kept unchanged.')
+          }} />
       </div>}
       {storageStatus === 'unavailable' && <p className="notice" role="status">Browser storage is unavailable. Saving, restoring and exporting need access to this device’s storage.</p>}
       {savedPlans.length > MAX_SAVED_PLANS && <p className="hint">All {savedPlans.length} readable walks have been kept. Remove unwanted walks to return below the {MAX_SAVED_PLANS}-walk limit before saving or creating a restorable backup.</p>}
