@@ -27,13 +27,13 @@
 .companion-track { display: flex; gap: 3px; height: 8px; }
 .companion-track .seg { position: relative; flex-basis: 0; min-width: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .companion-track .seg i { position: absolute; inset: 0 auto 0 0; background: var(--accent); transition: width 1s linear; }
-.companion-track .seg.stop i, .companion-track .seg.buffer i { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, rgba(var(--glow), 0.45) 4px 8px); }
+.companion-track .seg.leg-stop i, .companion-track .seg.leg-buffer i { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, rgba(var(--glow), 0.45) 4px 8px); }
 .companion-track .seg.is-now { box-shadow: 0 0 0 2px rgba(var(--glow), 0.25); }
 
 .companion-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
-.companion-facts > div { padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.companion-facts > div { padding: 10px 12px; display: grid; gap: 2px; min-width: 0; grid-template-rows: 1fr auto; }
 .companion-facts > div + div { border-left: 1px solid var(--line); }
-.companion-facts dt { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.companion-facts dt { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
 .companion-facts dd { margin: 0; font-family: var(--serif); font-size: 1.12rem; font-variant-numeric: tabular-nums; }
 .companion-facts .is-late { background: var(--warn-bg); }
 .companion-facts .is-late dt, .companion-facts .is-late dd { color: var(--warn-fg); }

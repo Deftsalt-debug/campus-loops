@@ -26,6 +26,7 @@ describe('active walk recovery',()=>{
     const tab=store()
     const restored=restoreSession(JSON.stringify(data),now.getTime())
     expect(restored?.plan.id).toEqual(data.plan.id)
+    expect(restored?.plan.startNodeId).toBe(fixture().starts[0].nodeId)
     expect(writeWalk(data,tab)).toBe(true)
     const raw=tab.getItem(WALK_KEY)!
     expect(raw).not.toContain('edgeIds')
@@ -60,7 +61,7 @@ describe('active walk recovery',()=>{
   })
 
   it.each([
-    {visits:[null]}, {visits:[{}]}, {visits:Array(7).fill({})},
+    {startNodeId:[]}, {visits:[null]}, {visits:[{}]}, {visits:Array(7).fill({})},
     {id:'g:a....'}, {name:{}}, {bufferSec:50000}, {totalSec:-10}, {availableSec:0},
     {visits:[{name:'stop',placeId:'id',dwellSec:10,arriveOffsetSec:-2}]},
     {visits:[{name:'stop',placeId:'id',dwellSec:8000,arriveOffsetSec:60}]},

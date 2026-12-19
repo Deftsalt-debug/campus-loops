@@ -2,6 +2,8 @@ import type { Plan, Visit } from './types';
 
 /** The timer needs the visit clock, not route geometry or venue details. */
 export type CompanionPlan = Pick<Plan, 'id' | 'name' | 'totalSec' | 'availableSec' | 'bufferSec'> & {
+  /** Original route anchor. Older reduced timer snapshots may omit it. */
+  startNodeId?: string;
   visits: Pick<Visit, 'name' | 'placeId' | 'arriveOffsetSec' | 'dwellSec'>[];
 };
 

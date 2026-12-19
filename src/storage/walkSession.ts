@@ -37,7 +37,7 @@ export function savedTitle(plan: CompanionPlan) {
 
 function timerPlan(plan: CompanionPlan): CompanionPlan {
   return {
-    id: plan.id, name: savedTitle(plan), totalSec: plan.totalSec,
+    id: plan.id, startNodeId: plan.startNodeId, name: savedTitle(plan), totalSec: plan.totalSec,
     availableSec: plan.availableSec, bufferSec: plan.bufferSec,
     visits: plan.visits.map(({ name, placeId, dwellSec, arriveOffsetSec }, i) => ({
       placeId, dwellSec, arriveOffsetSec, name: isLivePlaceId(placeId) ? 'Stop ' + (i + 1) : name,
@@ -47,8 +47,8 @@ function timerPlan(plan: CompanionPlan): CompanionPlan {
 
 function decodePlan(value: unknown): CompanionPlan | null {
   if (!record(value)) return null
-  const {id,name,availableSec,bufferSec,totalSec,visits}=value
-  if (!label(id) || !isPlanIdentifier(id) || !label(name) ||
+  const {id,startNodeId,name,availableSec,bufferSec,totalSec,visits}=value
+  if ((startNodeId !== undefined && !label(startNodeId)) || !label(id) || !isPlanIdentifier(id) || !label(name) ||
       !number(availableSec) || availableSec <= 0 || availableSec > maxDuration ||
       !number(totalSec) || totalSec <= 0 || totalSec > availableSec ||
       !number(bufferSec) || bufferSec < 0 || bufferSec > totalSec ||
@@ -65,7 +65,7 @@ function decodePlan(value: unknown): CompanionPlan | null {
     if (cursor > totalSec - bufferSec + 1e-6) return null
     stops.push({name,placeId,arriveOffsetSec,dwellSec})
   }
-  return timerPlan({id,name,availableSec,bufferSec,totalSec,visits:stops})
+  return timerPlan({id,startNodeId,name,availableSec,bufferSec,totalSec,visits:stops})
 }
 
 /** Validate every field used to build legs, including older full-plan snapshots. */

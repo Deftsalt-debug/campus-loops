@@ -75,6 +75,7 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
   const visiblePlaceIds = useMemo(() => findCampusPlaces(map.dataset.places, '', category).map((place) => place.id), [map.dataset.places, category])
   const place = map.dataset.places.find((item) => item.id === selectedPlaceId)
   const selected = map.plans.find((plan) => plan.id === map.selectedId)
+  const stopCount = selected?.visits.filter(v=>v.dwellSec>0).length ?? 0
   const required = place ? requiredPlaceIds.includes(place.id) : false
   const unavailable = place ? unconfirmedPlaceDetails(place) : null
   const fullStops = requiredPlaceIds.filter(Boolean).length >= 2
@@ -274,7 +275,7 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
           <Icon name="search" size={20} />
           <label className="sr-only" htmlFor="map-place-search">Find a place on the campus map</label>
           <input ref={searchField} id="map-place-search" type="search" value={query} maxLength={120}
-            placeholder={googleMap ? 'Search Google Maps around MIT' : 'Search MIT & Manipal'}
+            placeholder={!wide ? 'Find a place' : googleMap ? 'Search Google Maps around MIT' : 'Search MIT & Manipal'}
             onFocus={() => setSearchOpen(true)}
             onClick={() => setSearchOpen(true)}
             onChange={(event) => { setQuery(event.target.value); setSearchOpen(true) }}
@@ -293,9 +294,9 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
         </div>
         <div className="map-categories" role="group" aria-label="Places on the map">
           {(['all', 'cafe', 'landmark', 'seating'] as const).map((item) => (
-            <button type="button" key={item} aria-pressed={category === item} onClick={() => pickCategory(item)}>
+            <button type="button" key={item} aria-label={item==='all'?'All places':item==='cafe'?'Food & coffee':item==='seating'?'Outdoors':'Landmarks'} aria-pressed={category === item} onClick={() => pickCategory(item)}>
               <Icon name={item === 'cafe' ? 'coffee' : item === 'seating' ? 'bookmark' : 'pin'} size={15} />
-              {item === 'all' ? 'All places' : item === 'cafe' ? 'Food & coffee' : item === 'seating' ? 'Outdoors' : 'Landmarks'}
+              {item === 'all' ? 'All' : item === 'cafe' ? 'Food' : item === 'seating' ? 'Outdoors' : 'Landmarks'}
             </button>
           ))}
         </div>
@@ -362,7 +363,7 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
         <p className="map-card-source">{place.osmRef ? <a href={`https://www.openstreetmap.org/${place.osmRef}`} target="_blank" rel="noopener noreferrer">Mapped location · OpenStreetMap</a> : isLivePlaceId(place.id) ? 'Live details from Google Maps' : 'Mapped campus location'}<span>Entrances may differ from the walking path.</span></p>
       </section> : <div className="map-route-card">
         <div><span className="map-card-category">{selected ? 'Your walking route' : 'Explore the neighbourhood'}</span><b>{title ?? 'MIT Manipal & nearby'}</b>
-          <span className="map-route-metrics">{selected ? `${km(selected.distanceM)} · ${mins(selected.walkingSec)} walking · ${selected.visits.length} stop${selected.visits.length === 1 ? '' : 's'}` : 'Tap a place to see details and add it to your walk.'}</span>
+          <span className="map-route-metrics">{selected ? `${km(selected.distanceM)} · ${mins(selected.walkingSec)} walking · ${stopCount} stop${stopCount === 1 ? '' : 's'}` : 'Tap a place to see details and add it to your walk.'}</span>
         </div>
         <a href={walkUrl ?? campusUrl} target="_blank" rel="noopener noreferrer" aria-label={walkUrl ? 'Open this walk in Google Maps' : 'Explore MIT Manipal in Google Maps'}><Icon name="arrow" size={22} /><span>Google Maps</span></a>
         {walkUrl && <a className="sr-only" href={campusUrl} target="_blank" rel="noopener noreferrer" aria-label="Explore MIT Manipal in Google Maps">Explore MIT Manipal</a>}

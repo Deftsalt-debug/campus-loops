@@ -1,3 +1,4 @@
+import { routeName } from './outing'
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { planToGpx, planToIcs, planToKml, planToText } from '../core/export/files'
 import { googleMapsDirectionsUrl, googleMapsPlaceUrl } from '../core/export/googleMaps'
@@ -130,7 +131,7 @@ export const WalkDetail = memo(function WalkDetail({ plan, index, count, dataset
     <article className="detail" aria-labelledby="detail-title">
       <header className="detail-head">
         <p className="eyebrow">Walk {index + 1} of {count}</p>
-        <h3 id="detail-title">{plan.name}</h3>
+        <h3 id="detail-title">{routeName(plan)}</h3>
         {plan.fit && <p className="fit">{plan.fit}</p>}
         <p className="explain">{plan.explanation}</p>
       </header>

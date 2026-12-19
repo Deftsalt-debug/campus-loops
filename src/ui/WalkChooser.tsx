@@ -4,7 +4,7 @@ import type { Dataset, Plan } from '../core/types'
 import { spotlight } from './effects'
 import { km, mins, rupees } from './format'
 import { Icon } from './icons'
-import { routeThumbnail } from './outing'
+import { routeName, routeThumbnail } from './outing'
 import './WalkChooser.css'
 
 interface Props {
@@ -31,6 +31,7 @@ export const WalkChooser = memo(function WalkChooser({ dataset, plans, selectedI
         const selected = plan.id === selectedId
         const thumb = thumbs.get(plan.id)
         const stops = plan.visits.filter((v) => v.dwellSec > 0).length
+        const spare = Math.floor((plan.availableSec - plan.totalSec)/60)
         return (
           <li key={plan.id} style={{ '--i': i } as CSSProperties}>
             <button
@@ -51,13 +52,15 @@ export const WalkChooser = memo(function WalkChooser({ dataset, plans, selectedI
                 {thumb?.start && <circle cx={thumb.start[0]} cy={thumb.start[1]} r="3" />}
               </svg>
               <span className="walk-body">
-                <span className="walk-name" id={`${base}-${i}-name`}><span className="walk-num"><span className="sr-only">Walk </span>{i + 1}<span className="sr-only">: </span></span>{plan.name}</span>
-                <span className="walk-fit" id={`${base}-${i}-fit`}>{plan.fit}</span>
+                <span className="walk-name" id={`${base}-${i}-name`}><span className="walk-num"><span className="sr-only">Walk </span>{i + 1}<span className="sr-only">: </span></span>{routeName(plan)}</span>
+                <span className="walk-fit" id={`${base}-${i}-fit`}>
+                  {mins(plan.totalSec)} · {km(plan.distanceM)} · {rupees(plan.spendLowInr, plan.spendHighInr)}
+                </span>
                 <span className="walk-stats" id={`${base}-${i}-stats`}>
-                  <span>{mins(plan.totalSec)}</span>
-                  <span>{km(plan.distanceM)} walk</span>
-                  <span>{rupees(plan.spendLowInr, plan.spendHighInr)}</span>
+                  <span>{mins(plan.walkingSec)} walking</span>
                   {stops > 0 && <span>{stops} stop{stops > 1 ? 's' : ''}</span>}
+                  <span>{spare >= 1 ? spare + ' min spare' : 'Under 1 min spare'}</span>
+                  <span className="sr-only">{plan.fit}</span>
                 </span>
               </span>
               <span className="walk-tick" aria-hidden="true"><Icon name="check" size={14} /></span>

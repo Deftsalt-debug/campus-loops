@@ -140,7 +140,7 @@ export function WalkCompanion({ session, onChange, onFocusStop,showStop,unavaila
   return (
     <section id="walk-timer" tabIndex={-1} ref={card} className="companion" aria-label="Walk in progress">
       <header className="companion-head">
-        <p className="eyebrow">Walking now · {plan.name}</p>
+        <p className="eyebrow">Walk in progress</p>
         <button type="button" className="companion-end" onClick={() => onChange(null)}>End walk</button>
       </header>
 
@@ -160,14 +160,14 @@ export function WalkCompanion({ session, onChange, onFocusStop,showStop,unavaila
         {legs.map((item, i) => {
           const span = Math.max(1, item.endSec - item.startSec)
           const filled = Math.min(1, Math.max(0, (status.planSec - item.startSec) / span))
-          return <span key={`${item.kind}-${i}`} className={`seg ${item.kind}${i === legIndex ? ' is-now' : ''}`} style={{ flexGrow: span }}><i style={{ width: `${filled * 100}%` }} /></span>
+          return <span key={`${item.kind}-${i}`} className={`seg leg-${item.kind}${i === legIndex ? ' is-now' : ''}`} style={{ flexGrow: span }}><i style={{ width: `${filled * 100}%` }} /></span>
         })}
       </div>
       <p className="sr-only" aria-live="polite">{legHeading(leg)}. Back at {startName} by {backClock}.</p>
 
       <dl className="companion-facts">
         <div><dt>Back at {startName}</dt><dd>{backClock}</dd></div>
-        <div className={spareSec <= -60 ? 'is-late' : undefined}><dt>Against your limit</dt><dd>{spare}</dd></div>
+        <div className={spareSec <= -60 ? 'is-late' : undefined}><dt>Schedule</dt><dd>{spare}</dd></div>
       </dl>
 
       {showStop && <button type="button" className="link-btn timer-map" onClick={() => onFocusStop({planId:plan.id,index:leg.stop,reveal:true})}>

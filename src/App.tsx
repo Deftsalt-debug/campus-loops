@@ -19,6 +19,7 @@ import { useMediaQuery } from './ui/hooks'
 import { Icon, LoopMark } from './ui/icons'
 import { MapDock } from './ui/MapDock'
 import { toggleRequiredPlace } from './ui/campusPlaces'
+import { routeName } from './ui/outing'
 import { OutingBuilder } from './ui/OutingBuilder'
 import { PlanComparison } from './ui/PlanComparison'
 import { initialForm, sharedForm, toRequest, type FormState } from './ui/planningState'
@@ -291,8 +292,9 @@ export default function App() {
   }
 
   const blocker = result?.blockers[0]
-  const sameWalk = walk.session?.plan.id === selected?.id &&
-    (!walk.session?.datasetVersion || walk.session.datasetVersion === dataset.datasetVersion)
+  const sameWalk = !!walk.session && selected?.id === walk.session.plan.id &&
+    selected.startNodeId === walk.session.plan.startNodeId &&
+    (!walk.session.datasetVersion || walk.session.datasetVersion === dataset.datasetVersion)
   const startWalk = () => {
     if (walk.session) return showSection('walk-timer')
     if (previewNow || form.previewAt) {
@@ -345,18 +347,25 @@ export default function App() {
           {walk.session && <WalkCompanion key={walk.session.startedAtMs} session={walk.session}
             showStop={sameWalk} unavailable={walk.unavailable} onChange={walk.update} onFocusStop={onFocusStop} />}
 
-          <section className="step step-1" aria-labelledby="step-1">
-            <p className="hint">Plan with saved campus routes and estimated times.{' '}
-              <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">Check current places on Google Maps</a>.
+          <section id="controls" tabIndex={-1} className="step step-1" aria-labelledby="step-1">
+            <p className="hint">Routes and prices are estimates.{' '}
+              <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">Check venues on Google Maps</a>.
             </p>
             <h2 className="step-label" id="step-1"><span className="step-num" aria-hidden="true">1</span>Your outing</h2>
             <OutingBuilder dataset={dataset} state={form} onChange={update} durationError={durationError} budgetError={budgetError} previewError={previewError} liveSearch={google.status === 'ready'} />
+            {!wide && <div className="route-shortcuts">
+              <button type="button" className="btn primary" onClick={()=>showSection('outings')}>
+                {plans.length ? 'See '+plans.length+(plans.length===1?' walk':' walks') : 'Review options'} <Icon name="chevron" size={18}/>
+              </button>
+              {walk.session ? <button type="button" className="btn" onClick={()=>showSection('walk-timer')}><Icon name="clock" size={16}/>Timer</button>
+                : selected && <button type="button" className="btn" onClick={()=>showSection('itinerary')}>Itinerary <Icon name="arrow" size={16}/></button>}
+            </div>}
           </section>
 
           <MapDock
             wide={wide}
             pending={pending}
-            title={selected?.name ?? null}
+            title={selected ? routeName(selected) : null}
             subtitle={selected ? `Walk ${selectedIndex + 1} · from ${startName}` : 'Explore the neighbourhood'}
             dataset={dataset}
             plans={plans}
@@ -441,10 +450,14 @@ export default function App() {
             )}
 
             <WalkChooser dataset={dataset} plans={plans} selectedId={chosen?.id ?? null} linkedId={hoveredId} onSelect={onSelect} onHover={setHoveredId} />
+            {!wide && <div className="route-shortcuts">
+              <button type="button" className="btn" onClick={()=>showSection('controls')}><Icon name="sliders" size={16}/>Edit outing</button>
+              {selected && <button type="button" className="btn primary" onClick={()=>showSection('itinerary')}>Itinerary <Icon name="arrow" size={16}/></button>}
+            </div>}
           </section>
 
           {selected && startSec !== null && (
-            <section className="step step-3" aria-labelledby="step-3">
+            <section id="itinerary" tabIndex={-1} className="step step-3" aria-labelledby="step-3">
               <h2 className="step-label" id="step-3"><span className="step-num" aria-hidden="true">3</span>Head out</h2>
               <WalkDetail
                 key={selected.id}

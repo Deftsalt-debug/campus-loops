@@ -96,6 +96,7 @@ export function RouteMap({ dataset, plans, selectedId, hoveredId, startSec, focu
   const venues = useRef<VenueMarker[]>([])
   const popup = useRef<MapLibre.Popup | null>(null)
   const fitKey = useRef('')
+  const resizeFitRef = useRef<() => void>(()=>{})
   const sourceKey = useRef('')
   const stopKey = useRef('')
   const revealedFocus = useRef<StopFocus | null>(null)
@@ -139,9 +140,19 @@ export function RouteMap({ dataset, plans, selectedId, hoveredId, startSec, focu
     const timer = window.setTimeout(() => { if (active && !loaded) { failed = true; setStatus('failed') } }, 20_000)
     const markFailed = () => { if (active) { failed = true; fatal = true; setStatus('failed') } }
     const resourceFailed = () => { if (active) { failed = true; setStatus(loaded ? 'degraded' : 'failed') } }
+    let previousWidth = canvas.clientWidth
     const onResize = () => {
       if (resizeFrame) return
-      resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; if (active) instance?.resize() })
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0
+        if (!active || !instance) return
+        const width=canvas.clientWidth
+        instance.resize()
+        // A phone rotation or dock layout change can crop both route ends.
+        // Ignore height-only changes such as a keyboard or shrinking URL bar.
+        if (loaded && Math.abs(width-previousWidth)>24) resizeFitRef.current()
+        previousWidth=width
+      })
     }
     const onOnline = () => { if (active && failed) setRetry((value) => value + 1) }
     queueMicrotask(() => { if (active && !failed) setStatus('loading') })
@@ -350,7 +361,6 @@ export function RouteMap({ dataset, plans, selectedId, hoveredId, startSec, focu
     const bounds = route?.geometry && coordinateBounds(route.geometry.path)
     if (m && bounds) m.fitBounds(bounds, { padding: fitPadding(m), maxZoom: 17.6, duration: reducedMotion ? 0 : 500 })
   }
-  const resizeFitRef = useRef(showRoute)
   useEffect(() => {
     resizeFitRef.current = () => {
       const m = map.current

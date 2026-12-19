@@ -170,3 +170,16 @@
   .stop-chip button, .add-stop { width: 44px; height: 44px; flex: none; }
   .stop-chip { max-width: 100%; overflow-wrap: anywhere; }
 }
+
+/* The underline belongs on the inline-block value so it survives wrapping. */
+.token-value { text-decoration: underline dotted 1.5px; text-underline-offset: .16em; }
+.token[aria-expanded='true'] .token-value { text-decoration: none; }
+.token:hover .token-value { text-decoration-style: solid; }
+@media (max-width: 380px) {
+  .tune-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .chip.tune { white-space: normal; padding: 3px 5px; line-height: 1.15; font-size: .78rem; }
+  .chip.tune[aria-expanded] { min-height: 44px; }
+}
+@media (max-width: 350px) {
+  .tune-row .chip.tune > svg { display:none; }
+}
