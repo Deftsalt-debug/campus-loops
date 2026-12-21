@@ -261,7 +261,9 @@ function diagnose(
   const deadlineText: Record<DeadlineReason, string> = {
     duration: `${request.durationMin} minutes`,
     backBy: `the ${availableMin} minutes until your back-by time (${request.backBy})`,
-    sunset: `the ${availableMin} minutes of daylight left (sunset ${context.sunsetIst})`,
+    sunset: availableMin < 1
+      ? `the last minute before sunset (${context.sunsetIst})`
+      : `the ${availableMin} minute${availableMin === 1 ? '' : 's'} of daylight left (sunset ${context.sunsetIst})`,
     window: `the ${availableMin} minutes left in the pilot's hours`,
   };
   const withHints = (message: string, hints: string[]) =>

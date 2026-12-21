@@ -15,6 +15,8 @@ npm run dev
 
 The app loads the saved campus graph. Append `?data=fixture` for a synthetic test grid. Edit the underlined words to change the outing. **See walks** jumps past the map on small screens. **Itinerary** opens the route, timer, sharing and exports. Google Maps may choose a different path. Download GPX or KML to keep the planned line.
 
+If street tiles or WebGL fail after the app loads, **Saved paths** draws the local path data and your chosen walk. S marks the start. Numbered stops follow the itinerary. Select a place on the diagram or use search for nearby places when pins are crowded. **Retry map** restores the street layer when it is available again. The diagram is a preview of the demo data. Opening the app from scratch still requires its files.
+
 ## Verify a change
 
 ```sh

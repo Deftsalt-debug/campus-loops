@@ -480,3 +480,8 @@ details.more[open] .more-body { animation: rise var(--t2) var(--ease-out); }
   .step-1 .builder:not(:has(.tray.is-open, .tune-summary, .preview-notice)) { margin-bottom: -6px; }
   .step-head .link-btn { min-height: 44px; }
 }
+
+.demo-pill, .btn.small, .compare-toggle { min-height:44px; font-size:13px }
+button.icon-btn { width:44px; height:44px; min-width:44px }
+.foot, .step-label, .map-categories button, .step-num { font-size:13px }
+.foot .link-btn { display:inline-flex;align-items:center;min-height:44px }

@@ -38,7 +38,7 @@
 
 /* Fine-tune row */
 .tune-row { display: flex; flex-wrap: wrap; gap: 6px 8px; }
-.chip.tune { min-height: 38px; padding: 0 13px 0 11px; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+.chip.tune { min-height: 44px; padding: 0 13px 0 11px; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
 .chip.tune svg { transition: transform var(--t2) var(--ease-spring); }
 .chip.tune:hover { color: var(--fg); }
 .chip.tune:hover svg { transform: rotate(-10deg) scale(1.12); }
@@ -69,7 +69,7 @@
 .tray-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tray-head h3 { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
 .tray-done {
-  border: 0; background: var(--surface-2); border-radius: 999px; min-height: 32px; padding: 0 14px;
+  border: 0; background: var(--surface-2); border-radius: 999px; min-height: 44px; padding: 0 14px;
   font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: background var(--fast);
 }
 .tray-done:hover { background: var(--accent-soft); color: var(--accent); }
@@ -177,7 +177,7 @@
 .token:hover .token-value { text-decoration-style: solid; }
 @media (max-width: 380px) {
   .tune-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .chip.tune { white-space: normal; padding: 3px 5px; line-height: 1.15; font-size: .78rem; }
+  .chip.tune { white-space: normal; padding: 3px 5px; line-height: 1.15; font-size: 13px; }
   .chip.tune[aria-expanded] { min-height: 44px; }
 }
 @media (max-width: 350px) {

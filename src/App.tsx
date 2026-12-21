@@ -332,7 +332,9 @@ export default function App() {
             {blocker && (
               <div className={`notice ${blocker.code === 'PLAN_OUTDATED' ? '' : 'danger'}`} role="alert">
                 <p>{blocker.message}</p>
-                {['AFTER_SUNSET', 'OUTSIDE_WINDOW', 'BEFORE_SUNRISE'].includes(blocker.code) && (
+                {(['AFTER_SUNSET', 'OUTSIDE_WINDOW', 'BEFORE_SUNRISE'].includes(blocker.code) ||
+                  (['NOT_ENOUGH_TIME', 'TIME_AND_BUDGET'].includes(blocker.code) &&
+                    ['sunset', 'window'].includes(result?.context?.deadlineReason ?? ''))) && (
                   <div className="row">
                     <button type="button" className="btn" onPointerDown={ripple} onClick={() => update({ previewAt: previewTomorrowAt(realNow, 10) })}>
                       Preview tomorrow 10:00

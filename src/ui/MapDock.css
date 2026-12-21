@@ -49,7 +49,7 @@
 .map { position: absolute; inset: 0; }
 .map-explorer {
   position: absolute; z-index: 710; top: calc(12px + var(--map-safe-top)); left: calc(12px + var(--map-safe-left));
-  width: min(370px, calc(100% - 86px - var(--map-safe-left) - var(--map-safe-right)));
+  width: min(370px, calc(100% - 74px - var(--map-safe-left) - var(--map-safe-right)));
 }
 .map-search-box {
   display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 5px 0 14px;
@@ -184,7 +184,7 @@
 .map-place-card.is-live .map-card-note { margin-bottom: 10px; }
 .map-fallback {
   position: absolute; z-index: 705; top: calc(118px + var(--map-safe-top)); left: calc(12px + var(--map-safe-left));
-  display: flex; align-items: center; gap: 4px; width: min(370px, calc(100% - 86px - var(--map-safe-left) - var(--map-safe-right)));
+  display: flex; align-items: center; gap: 4px; width: min(370px, calc(100% - 74px - var(--map-safe-left) - var(--map-safe-right)));
   padding: 4px 4px 4px 12px; border: 1px solid #dce2e6; border-radius: 12px; background: #fffffff2; color: #36495b; box-shadow: 0 2px 8px #182b4518;
 }
 .map-fallback p { flex: 1; margin: 0; font-size: 0.74rem; line-height: 1.4; }
@@ -207,6 +207,11 @@
 }
 .map-search-results b, .map-card-note, .map-place-card h3 { overflow-wrap:anywhere; }
 @media(max-width:959px) {
-  .map-dock:not(.is-expanded) { height: clamp(380px, 54dvh, 485px); }
+  .map-dock:not(.is-expanded) { height: clamp(500px, 64dvh, 600px); }
   .map-route-card { padding: 10px; }
 }
+.map-route-card .map-route-metrics, .map-route-card b { font-size: 13px; color:#334960 }
+.map-route-card .map-card-category, .map-route-card > a:not(.sr-only) { font-size: 12px; letter-spacing: .02em }
+.map-route-card .map-card-category { color:#4e6175 }
+.map-categories button, .map-search-box input { min-height:44px }
+.map-categories button { min-width:44px }

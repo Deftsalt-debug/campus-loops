@@ -190,3 +190,41 @@ test('allows cancelling a destructive repair without changing any bytes', async 
   await expect(repair).toHaveCount(0)
   expect(await page.evaluate((key) => localStorage.getItem(key), savedKey)).not.toBe('{broken')
 })
+
+test('draws the walk without tiles and keeps the selected venue and credits visible on a short phone', async ({page})=>{
+  await page.setViewportSize({width:320,height:568})
+  await open(page)
+  const paths=page.getByRole('region',{name:'Saved campus paths'})
+  await expect(paths).toBeVisible()
+  const line=paths.locator('.saved-walk')
+  await expect(line).toHaveAttribute('d',/^M.*L/)
+  const first=await line.getAttribute('d')
+  await walks(page).nth(1).click()
+  await expect(line).not.toHaveAttribute('d',first!)
+  await paths.getByRole('button',{name:/^Start at/}).click()
+  await expect(paths.getByRole('button',{name:/^Start at/})).toHaveAttribute('aria-pressed','true')
+  await page.getByRole('searchbox',{name:'Find a place on the campus map'}).fill('food court 2')
+  await page.getByRole('list',{name:'Matching campus places'}).getByRole('button',{name:/Food Court 2/}).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  for (const target of [
+    paths.getByRole('button',{name:/Show details for MIT Food Court 2/}),
+    paths.getByRole('link',{name:/OpenStreetMap/}),
+    paths.getByRole('button',{name:'Retry map'}),
+  ]) {
+    await expect(target).toBeInViewport()
+    await expect.poll(()=>target.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    })).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+test('offers a usable preview when the last minute of daylight is too short', async ({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-21T12:38:15Z'))
+  await page.goto('./')
+  await expect(page.getByRole('alert').filter({hasText:/sunset/})).toBeVisible()
+  await page.getByRole('button',{name:'Preview tomorrow 10:00'}).click()
+  await expect(walks(page)).toHaveCount(3)
+  await expect(page.getByText('Plan from now')).toBeVisible()
+})

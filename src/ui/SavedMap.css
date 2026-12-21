@@ -1,0 +1,151 @@
+.saved-map {
+  position: absolute;
+  inset: 0;
+  color: #18352c;
+  background-color: #e4eee1;
+  background-image:
+    linear-gradient(#587a6120 1px, transparent 1px), linear-gradient(90deg, #587a6120 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.saved-map > svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.saved-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  font: 600 13px/1 var(--sans, sans-serif);
+  cursor: pointer;
+  color: #1b4032;
+  border-radius: 50%;
+}
+.saved-pin b {
+  display: grid;
+  place-content: center;
+  background: #48714e;
+  color: white;
+  width: 17px;
+  height: 17px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #143c2c40;
+}
+.saved-pin.is-cafe b {
+  background: #a1521c;
+}
+.saved-pin.is-landmark b {
+  background: #574482;
+}
+.saved-pin.is-stop b {
+  width: 30px;
+  height: 30px;
+  background: #064c3c;
+}
+.saved-pin span {
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #fffffff0;
+  padding: 4px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.saved-pin:is(:focus-visible, :hover, [aria-pressed='true']) {
+  z-index: 1;
+}
+.saved-pin:is(:focus-visible, :hover, [aria-pressed='true']) b {
+  box-shadow:
+    0 0 0 4px #102e24,
+    0 0 0 6px white;
+}
+.saved-pin:focus-visible {
+  outline: 3px solid white;
+}
+.saved-status {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 6px max(12px, var(--map-safe-right)) calc(6px + var(--map-safe-bottom)) max(12px, var(--map-safe-left));
+  background: #fbfcf8;
+  border-top: 1px solid #b5cebf;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.26;
+}
+.saved-status p {
+  margin: 0 0 3px;
+}
+.saved-status a {
+  font-size: 12px;
+  color: #355649;
+}
+.saved-status .btn {
+  flex: none;
+  color: #0d503e;
+  background: #fff;
+  border-color: #adc5b9;
+  min-height: 44px;
+  font-size: 13px;
+}
+.saved-scale {
+  font-size: 12px;
+  text-align: center;
+  border-bottom: 2px solid;
+  white-space: nowrap;
+}
+.vector-map-shell.has-map-error .map {
+  visibility: hidden;
+}
+.map-dock:has(.saved-map) :is(.map-place-card, .map-route-card) {
+  bottom: calc(69px + var(--map-safe-bottom));
+  max-height: calc(100% - 250px - var(--map-safe-top) - var(--map-safe-bottom));
+}
+.map-dock:has(.saved-map) .map-route-card {
+  width: min(470px, calc(100% - 24px - var(--map-safe-left) - var(--map-safe-right)));
+}
+.map-dock:has(.saved-map) .map-place-card {
+  max-height: max(68px, min(274px, calc(100% - 265px - var(--map-safe-top) - var(--map-safe-bottom))));
+}
+.map-dock:has(.saved-map) .map-gesture {
+  display: none;
+}
+.map-shell:has(.saved-map) {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .saved-scale {
+    display: none;
+  }
+  .saved-status {
+    padding-inline: 9px;
+  }
+  .saved-status .btn {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 520px) {
+  .map-dock:has(.saved-map) .map-route-card {
+    padding-block: 5px;
+    overflow: auto;
+  }
+  .map-dock:has(.saved-map) .map-card-category {
+    display: none;
+  }
+}

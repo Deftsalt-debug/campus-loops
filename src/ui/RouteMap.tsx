@@ -10,6 +10,7 @@ import { DEFAULT_VECTOR_STYLE, mapTileConfiguration } from './mapTiles'
 import { campusBounds, coordinateBounds, lngLat, mapRoutes, placeCoordinate, routeFeatures } from './mapGeometry'
 import { layoutPlaceLabels, placeMarkerElement, stopDescription, stopMarkerElement, stopPopupContent } from './mapMarkers'
 import './RouteMap.css'
+import { SavedMap } from './SavedMap'
 
 const tileConfig = mapTileConfiguration({
   VITE_MAP_TILE_URL: import.meta.env.VITE_MAP_TILE_URL,
@@ -386,10 +387,12 @@ export function RouteMap({ dataset, plans, selectedId, hoveredId, startSec, focu
   return (
     <div className={`map-shell vector-map-shell${status === 'failed' ? ' has-map-error' : ''}`} data-map-status={status}>
       <p id={instructionsId} className="sr-only">Street map of MIT Manipal and the surrounding area. Use arrow keys to move and plus or minus to zoom. Tab to venues and route stops for details. Walking routes use saved public path data; check current hours in Google Maps.</p>
-      <div ref={el} className="map" role="region" aria-label={selectedName ? `MIT Manipal street map: ${selectedName}` : 'MIT Manipal street map'} aria-describedby={instructionsId} />
+      <div ref={el} inert={status === 'failed'} className="map" role="region" aria-label={selectedName ? `MIT Manipal street map: ${selectedName}` : 'MIT Manipal street map'} aria-describedby={instructionsId} />
       {canRefit && <button type="button" className="map-btn map-refit" onClick={showRoute} aria-label={`Show the entire route for ${selectedName}`}><Icon name="target" size={16} /><span>Show entire route</span></button>}
       {status === 'loading' && <p className="map-status quiet" role="status">Loading street map…</p>}
-      {status === 'failed' && <div className="map-status notice map-load-error" role="status"><strong>The street map is unavailable.</strong><p>{!tileConfig.ok ? tileConfig.message : 'Check your connection and try again. You can still open venues and directions in Google Maps.'}</p><button type="button" className="btn small" onClick={() => setRetry((value) => value + 1)}>Retry map</button></div>}
+      {status === 'failed' && <SavedMap dataset={dataset} routes={geometries} selectedId={selectedId} focus={focus}
+        campusKey={campusKey} selectedPlaceId={selectedPlaceId} visiblePlaceIds={visiblePlaceIds} onSelectPlace={onSelectPlace}
+        onFocusStop={onFocusStop} retry={() => setRetry((value) => value + 1)} reason={!tileConfig.ok ? tileConfig.message : undefined} />}
       {status === 'degraded' && <div className="map-status notice compact" role="status"><p>Some map details could not load.</p><button type="button" className="btn small" onClick={() => setRetry((value) => value + 1)}>Retry map</button></div>}
       {routeFailed && (status === 'ready' || status === 'degraded') && <p className="map-status notice" role="status">Some walking routes could not be drawn. Use the itinerary for those walks.</p>}
     </div>
