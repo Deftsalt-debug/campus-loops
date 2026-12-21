@@ -67,10 +67,10 @@
 .tray.is-open .tray-clip { opacity: 1; padding-bottom: 6px; }
 .tray-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 3px; animation: rise var(--t2) var(--ease-out); }
 .tray-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tray-head h3 { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.tray-head h3 { font-size: 0.9375rem; line-height: 1.35; color: var(--fg); }
 .tray-done {
   border: 0; background: var(--surface-2); border-radius: 999px; min-height: 44px; padding: 0 14px;
-  font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: background var(--fast);
+  font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background var(--fast);
 }
 .tray-done:hover { background: var(--accent-soft); color: var(--accent); }
 

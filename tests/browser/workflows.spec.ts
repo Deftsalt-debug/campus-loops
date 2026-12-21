@@ -66,6 +66,22 @@ test.describe('mobile walk', () => {
     expect(await page.evaluate((key) => sessionStorage.getItem(key), clockKey)).toBeNull()
   })
 
+  test('keeps the venue handoff in one touch target at narrow widths', async ({ page }) => {
+    await open(page)
+    const link = page.getByRole('link', { name: 'Check venues on Google Maps' })
+    for (const width of [320, 375, 390, 768]) {
+      await page.setViewportSize({ width, height: 700 })
+      const box = await link.evaluate((node) => ({
+        fragments: node.getClientRects().length,
+        height: node.getBoundingClientRect().height,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      }))
+      expect(box.fragments).toBe(1)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.overflow).toBe(0)
+    }
+  })
+
   test('fits the controls and progress segments at 320 px in dark mode', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.setViewportSize({ width: 320, height: 640 })

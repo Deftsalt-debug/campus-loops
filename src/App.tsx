@@ -261,8 +261,11 @@ export default function App() {
             showStop={sameWalk} unavailable={walk.unavailable} onChange={walk.update} onFocusStop={onFocusStop} />}
 
           <section id="controls" tabIndex={-1} className="step step-1" aria-labelledby="step-1">
-            <p className="hint">Routes and prices are estimates.{' '}
-              <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">Check venues on Google Maps</a>.
+            <p className="hint route-estimate">
+              <span>Routes and prices are estimates.</span>
+              <a href={googleMapsSearchUrl('places near MIT Manipal, Karnataka, India')} target="_blank" rel="noopener noreferrer">
+                Check venues on Google Maps <Icon name="arrow" size={16} />
+              </a>
             </p>
             <h2 className="step-label" id="step-1"><span className="step-num" aria-hidden="true">1</span>Your outing</h2>
             <OutingBuilder dataset={dataset} state={form} onChange={update} durationError={durationError} budgetError={budgetError} previewError={previewError} liveSearch={google.status === 'ready'} />

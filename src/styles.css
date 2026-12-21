@@ -247,6 +247,12 @@ h1, h2, h3 { margin: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .hint { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.route-estimate { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+.route-estimate a {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 0;
+  font-weight: 600; text-underline-offset: 3px; overflow-wrap: anywhere;
+}
+.route-estimate svg { flex: none; transform: rotate(-45deg); }
 .error { font-size: 0.85rem; color: var(--danger-fg); margin: 0; animation: rise var(--t2) var(--ease-out); }
 
 .input, select.input {
