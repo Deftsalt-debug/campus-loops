@@ -172,12 +172,21 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
     try { return googleMapsDirectionsUrl(planGeometry(map.dataset, selected)).url }
     catch { return null }
   }, [map.dataset, map.plans, map.selectedId])
+  // A fresh request from the itinerary supersedes the place card. The timer
+  // may advance without interrupting the place someone is reading.
+  const revealStop = map.focus?.reveal && map.focus.source !== 'timer' ? map.focus : null
   const [previousSelection, setPreviousSelection] = useState(map.selectedId)
-  if (previousSelection !== map.selectedId) {
+  const [previousStop, setPreviousStop] = useState(revealStop)
+  if (previousStop !== revealStop) setPreviousStop(revealStop)
+  if (previousSelection !== map.selectedId || (revealStop && previousStop !== revealStop)) {
     setPreviousSelection(map.selectedId)
     setSelectedPlaceId(null)
     setLive(null)
+    setSearchOpen(false)
   }
+  // Ignore a late place-details response after changing routes or revealing a stop.
+  useEffect(() => { liveRequest.current++ }, [map.selectedId])
+  useEffect(() => { if (revealStop) liveRequest.current++ }, [revealStop])
   // Rotating or resizing into the side-by-side layout ends full screen.
   if (wide && expanded) setExpanded(false)
   const full = expanded && !wide

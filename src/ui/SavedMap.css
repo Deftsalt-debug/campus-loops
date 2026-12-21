@@ -93,7 +93,11 @@
   margin: 0 0 3px;
 }
 .saved-status a {
-  font-size: 12px;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-block: -14px;
+  font-size: 13px;
   color: #355649;
 }
 .saved-status .btn {
@@ -105,7 +109,7 @@
   font-size: 13px;
 }
 .saved-scale {
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
   border-bottom: 2px solid;
   white-space: nowrap;

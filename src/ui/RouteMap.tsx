@@ -140,7 +140,11 @@ export function RouteMap({ dataset, plans, selectedId, hoveredId, startSec, focu
     const canvas = el.current
     const timer = window.setTimeout(() => { if (active && !loaded) { failed = true; setStatus('failed') } }, 20_000)
     const markFailed = () => { if (active) { failed = true; fatal = true; setStatus('failed') } }
-    const resourceFailed = () => { if (active) { failed = true; setStatus(loaded ? 'degraded' : 'failed') } }
+    const resourceFailed = () => {
+      if (!active || fatal) return
+      failed = true
+      setStatus(loaded ? 'degraded' : 'failed')
+    }
     let previousWidth = canvas.clientWidth
     const onResize = () => {
       if (resizeFrame) return
@@ -202,7 +206,12 @@ export function RouteMap({ dataset, plans, selectedId, hoveredId, startSec, focu
         if (!active || fatal || canvas.clientWidth === 0 || canvas.clientHeight === 0) return
         // A failed tile or font must not erase a usable street map. Recovery
         // needs visible provider geography, never just our route overlay.
-        if (failed && !m.queryRenderedFeatures().some((feature) => feature.source !== SOURCE)) return
+        if (failed && !m.queryRenderedFeatures().some((feature) => feature.source !== SOURCE)) {
+          // An earlier successful frame does not guarantee the current viewport has tiles.
+          loaded = false
+          setStatus('failed')
+          return
+        }
         loaded = true
         window.clearTimeout(timer)
         setStatus(failed ? 'degraded' : 'ready')

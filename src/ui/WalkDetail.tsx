@@ -117,7 +117,13 @@ export const WalkDetail = memo(function WalkDetail({ plan, index, count, dataset
 
   const row = (key: StopIndex, i: number, time: number, mark: ReactNode, body: ReactNode, label: string) => (
     <li key={`${key}-${i}`} data-stop={key} className={focus?.index === key ? 'is-focus' : undefined} style={{ '--i': i } as CSSProperties}
-      onPointerEnter={() => onFocusStop({ planId: plan.id, index: key, reveal: false })} onPointerLeave={() => onFocusStop(null)}>
+      onPointerEnter={(event) => {
+        if (followMap && event.pointerType === 'mouse') onFocusStop({ planId: plan.id, index: key, reveal: false })
+      }}
+      onPointerLeave={(event) => {
+        // Scrolling the itinerary away on phones must not dismiss a just-requested stop.
+        if (followMap && event.pointerType === 'mouse' && !focus?.reveal) onFocusStop(null)
+      }}>
       <time>{clock(time)}</time>
       <span className="dot">{mark}</span>
       <span className="stop-body">{body}</span>

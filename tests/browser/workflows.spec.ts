@@ -223,6 +223,12 @@ test('draws the walk without tiles and keeps the selected venue and credits visi
   }
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  // The itinerary must be able to take over from the previously selected venue.
+  await page.locator('.stop-locate').first().click()
+  await expect(page.locator('.map-place-card')).toHaveCount(0, {timeout: 2500})
+  await expect(paths.getByRole('button',{name:/^Start at/})).toHaveAttribute('aria-pressed','true',{timeout:4000})
+  await expect(paths.getByRole('button',{name:/^Start at/})).toBeInViewport()
+  await expect(paths.locator('.saved-walk')).toBeVisible()
 })
 test('offers a usable preview when the last minute of daylight is too short', async ({page})=>{
   await page.clock.setFixedTime(new Date('2026-12-21T12:38:15Z'))

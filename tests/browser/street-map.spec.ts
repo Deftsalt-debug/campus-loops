@@ -205,3 +205,43 @@ test('a map-service failure stays actionable and retry restores the real map', a
   assertActualBasemap(observed.resources)
   expect(observed.errors).toEqual([])
 })
+
+test('losing all visible street tiles after a successful load keeps the saved walk available', async ({ page }) => {
+  // An offline fixture with a working low-zoom overview and an unreachable detail layer.
+  // Leave MapLibre, the application's route layer and the browser controls running normally.
+  await page.route('https://tiles.openfreemap.org/styles/liberty', (route) => route.fulfill({
+    json: {
+      version: 8,
+      sources: {
+        overview: { type: 'geojson', data: {
+          type: 'Feature', properties: {},
+          geometry: { type: 'Polygon', coordinates: [[[73,12],[73,15],[76,15],[76,12],[73,12]]] },
+        } },
+        streets: { type: 'raster', tiles: ['https://tiles.openfreemap.org/test-tiles/{z}/{x}/{y}.png'], minzoom: 18 },
+      },
+      layers: [
+        { id: 'overview', type: 'fill', source: 'overview', maxzoom: 18, paint: { 'fill-color': '#ccded5' } },
+        { id: 'detail', type: 'raster', source: 'streets', minzoom: 18 },
+      ],
+    },
+    headers: { 'Access-Control-Allow-Origin': '*' },
+  }))
+  let failed = 0
+  await page.route('https://tiles.openfreemap.org/test-tiles/**', (route) => {
+    failed++
+    return route.abort('failed')
+  })
+  await openCampus(page)
+  const zoom = page.locator('.maplibregl-ctrl-zoom-in')
+  for (let n = 0; n < 7 && !failed; n++) {
+    await zoom.click()
+    await page.waitForTimeout(420)
+  }
+  expect(failed).toBeGreaterThan(0)
+  await expect(page.locator('.vector-map-shell')).toHaveAttribute('data-map-status', 'failed', { timeout: 5000 })
+  await expect(page.locator('.saved-walk')).toBeVisible()
+  await expect(page.locator('.map')).toHaveAttribute('inert', '')
+  await page.getByRole('button', { name: 'Retry map' }).click()
+  await mapReady(page)
+  await expect(page.locator('.saved-map')).toHaveCount(0)
+})

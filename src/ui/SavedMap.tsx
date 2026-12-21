@@ -27,6 +27,7 @@ type Pin = {
   key: string
   name: string
   label: string
+  accessibleName: string
   selected: boolean
   action: () => void
   kind: string
@@ -100,12 +101,13 @@ export function SavedMap({
   const paths = useMemo(() => pathNetwork(dataset.edges).map(projection.path).join(''), [dataset.edges, projection])
   const pins: Pin[] = []
   if (walk && route && !chosen) {
-    const add = (at: LatLng, index: StopIndex, name: string, label: string) => {
+    const add = (at: LatLng, index: StopIndex, name: string, label: string, accessibleName: string) => {
       const selected = focus?.planId === route.id && focus.index === index
       pins.push({
         at,
         name,
         label,
+        accessibleName,
         selected,
         key: route.id + '-' + index,
         kind: 'stop',
@@ -116,9 +118,16 @@ export function SavedMap({
       const node = dataset.nodes.find((n) => n.id === s.nodeId)
       return node && node.lat === walk.start[0] && node.lng === walk.start[1]
     })
-    add(walk.start, 'start', start?.name ?? 'Start', 'S')
+    const first = start?.name ?? 'Start'
+    add(walk.start, 'start', first, 'S', 'Start at ' + first)
     let number = 0
-    walk.stops.forEach((stop, index) => add(stop.at, index, stop.name, stop.passBy ? '·' : String(++number)))
+    walk.stops.forEach((stop, index) => {
+      if (stop.passBy) add(stop.at, index, stop.name, '·', 'Pass by ' + stop.name)
+      else {
+        number += 1
+        add(stop.at, index, stop.name, String(number), 'Stop ' + number + ', ' + stop.name)
+      }
+    })
   }
   if (onSelectPlace)
     for (const { place, at } of places) {
@@ -126,6 +135,7 @@ export function SavedMap({
       pins.push({
         at,
         name: place.name,
+        accessibleName: 'Show details for ' + place.name,
         key: place.id,
         kind: place.category,
         label: '',
@@ -148,21 +158,20 @@ export function SavedMap({
   })
   const labelAt = (name: string, x: number, y: number) => {
     const w = Math.min(204, name.length * 7 + 13)
+    const reserve = (left: number, centre: number, clearance: number) => {
+      if (labels.some((p) => Math.abs(p.y - centre) < 25 && p.x < left + w && p.x + p.w > left)) return false
+      if (occupied.some((p) => Math.abs(p.y - centre) < clearance && p.x + 18 > left && p.x - 18 < left + w)) return false
+      labels.push({ x: left, y: centre, w })
+      return true
+    }
     for (const left of [x + 20, x - 20 - w]) {
       if (left < 6 || left + w > width - 6) continue
-      if (labels.some((p) => Math.abs(p.y - y) < 25 && p.x < left + w && p.x + p.w > left)) continue
-      if (occupied.some((p) => Math.abs(p.y - y) < 29 && p.x + 18 > left && p.x - 18 < left + w)) continue
-      labels.push({ x: left, y, w })
-      return { left: left - x + 22, width: w }
+      if (reserve(left, y, 29)) return { left: left - x + 22, width: w }
     }
-    for (const above of [true, false]) {
+    for (const centre of [y - 34, y + 34]) {
       const left = Math.max(6, Math.min(x - w / 2, width - w - 6))
-      const centre = y + (above ? -34 : 34)
       if (centre < top - 10 || centre > height - bottom + 15) continue
-      if (labels.some((p) => Math.abs(p.y - centre) < 25 && p.x < left + w && p.x + p.w > left)) continue
-      if (occupied.some((p) => Math.abs(p.y - centre) < 26 && p.x + 18 > left && p.x - 18 < left + w)) continue
-      labels.push({ x: left, y: centre, w })
-      return { left: left - x + 22, top: centre - y + 22, width: w }
+      if (reserve(left, centre, 26)) return { left: left - x + 22, top: centre - y + 22, width: w }
     }
     return null
   }
@@ -207,10 +216,7 @@ export function SavedMap({
             className={'saved-pin is-' + pin.kind}
             style={{ left: x, top: y }}
             aria-pressed={pin.selected}
-            aria-label={
-              (pin.label ? (pin.label === 'S' ? 'Start at ' : 'Stop ' + pin.label + ', ') : 'Show details for ') +
-              pin.name
-            }
+            aria-label={pin.accessibleName}
             title={pin.name}
             onClick={pin.action}
           >
