@@ -86,6 +86,10 @@ test.describe('mobile walk', () => {
         }),
       ),
     ).toBe(true)
+    // The default system sans can be considerably wider on another platform.
+    const wideText = await page.addStyleTag({ content: '.map-categories button { letter-spacing: 0.055em }' })
+    expect(await page.locator('.map-categories').evaluate((row) => row.scrollWidth <= row.clientWidth + 1)).toBe(true)
+    await wideText.evaluate((style) => { style.parentNode?.removeChild(style) })
     await tap(page, start)
     await expect(page.locator('#walk-timer')).toBeInViewport({ ratio: 0.98 })
     const track = page.locator('.companion-track')

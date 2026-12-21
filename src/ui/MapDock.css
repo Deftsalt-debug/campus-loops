@@ -215,3 +215,16 @@
 .map-route-card .map-card-category { color:#4e6175 }
 .map-categories button, .map-search-box input { min-height:44px }
 .map-categories button { min-width:44px }
+
+/* On narrow screens the filters use the line below the expand control.
+   Leave their text enough room on Linux and at larger font widths. */
+@media (max-width: 440px) {
+  .map-categories {
+    width: calc(100% + 50px);
+    gap: 3px;
+    grid-template-columns: minmax(44px, 0.75fr) minmax(44px, 0.85fr) minmax(min-content, 1.42fr) minmax(min-content, 1.26fr);
+  }
+  .map-categories button { font-size: clamp(12px, 3.35vw, 13px); padding-inline: 2px; }
+  .map-categories button svg { display: none; }
+  .map-refit, .map-dock:has(.map-expand) .map-refit { top: calc(126px + var(--map-safe-top)); }
+}
