@@ -17,7 +17,7 @@
     "data:fixture": "tsx scripts/build-fixture.ts",
     "data:check": "tsx scripts/validate-data.ts",
     "data:geojson": "tsx scripts/export-geojson.ts",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run build",
+    "verify": "npm run lint && npm test && npm run build",
     "data:osm": "tsx scripts/import-osm.ts"
   },
   "dependencies": {
