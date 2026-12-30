@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fromIstInput, istInputValue, slug } from '../src/ui/format'
 import { initialForm, sharedForm, toRequest } from '../src/ui/planningState'
-import { findCampusPlaces, stopTimeError, toggleRequiredPlace, unconfirmedPlaceDetails, updateStopTime } from '../src/ui/campusPlaces'
+import { findCampusPlaces, stopTimeError, stopTimes, toggleRequiredPlace, unconfirmedPlaceDetails, updateStopTime } from '../src/ui/campusPlaces'
 import { plan, rebuildPlan } from '../src/core/planner/plan'
 import { decodeShare, encodeShare } from '../src/core/share'
 import { fixture, ist, tinyDataset, twoWay } from './helpers'
@@ -166,5 +166,14 @@ describe('download file names', () => {
     expect(slug('  --Library (outside)--  ')).toBe('library-outside')
     expect(slug('x'.repeat(80))).toHaveLength(48)
     expect(slug('₹ · —')).toBe('route')
+  })
+})
+
+describe('listed stop times', () => {
+  it('puts must-visits first, keeps other custom times and flags the invalid one', () => {
+    const [a, b, c] = fixture().places
+    const stops = stopTimes([a, b, c], [b.id, ''], { [a.id]: 7.5, [b.id]: NaN, missing: 5 })
+    expect(stops.map((stop) => [stop.place.id, stop.custom, stop.error === null])).toEqual([[b.id, true, false], [a.id, true, true]])
+    expect(stopTimes([a], [a.id], undefined)).toEqual([{ place: a, minutes: a.dwellDefaultMin, custom: false, error: null }])
   })
 })
