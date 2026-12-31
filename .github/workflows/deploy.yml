@@ -2,6 +2,9 @@ name: Test and deploy
 
 on:
   push:
+    # PR branches run the merge check once. Other branches keep pre-PR checks.
+    branches-ignore: ['codex/**', 'dependabot/**', 'pr/**']
+    tags: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -37,7 +40,7 @@ jobs:
       # The demo data must still pass structural checks (it is expected to fail --production).
       - run: npm run data:check -- src/data/manipal-demo.json
       - name: Install browser QA runtime
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
       - name: Check real maps and browser flows twice before publication
         run: npm run test:browser -- --repeat-each=2
       # Placeholder key and a stubbed Maps API: no Google requests or billing.
