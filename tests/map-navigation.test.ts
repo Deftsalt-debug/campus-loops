@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { plan } from '../src/core/planner/plan'
 import { MapDock } from '../src/ui/MapDock'
+import { WalkDetail } from '../src/ui/WalkDetail'
 import { fixture, ist } from './helpers'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -51,4 +52,17 @@ describe('Google Maps navigation outside the street-map renderer', () => {
     expect(links).toHaveLength(1)
     expect(links[0].pathname).toBe('/maps/search/')
   })
+})
+
+it('numbers only scheduled stops while keeping every visit aligned with its map pin', () => {
+  const visits = [0, 60, 120].map((dwellSec) => ({ ...selected.visits[0], dwellSec }))
+  const html = renderToStaticMarkup(createElement(WalkDetail, {
+    plan: { ...selected, visits }, dataset, index: 0, count: 1, pace: 'normal',
+    startSec: 36000, startAt: ist('2026-10-01', '10:00'), shareUrl: '', focus: null,
+    followMap: false, saved: false, walking: false,
+    onFocusStop: vi.fn(), notify: vi.fn(), onLogged: vi.fn(), onSave: vi.fn(), onWalk: vi.fn(),
+  }))
+  const marks = [...html.matchAll(/<span class="dot"><i(?: class="pass")?>([^<]*)<\/i>/g)]
+  expect(marks.map((m) => m[1])).toEqual(['S', '', '1', '2', 'S'])
+  expect([...html.matchAll(/data-stop="([^"]+)"/g)].map((m) => m[1])).toEqual(['start', '0', '1', '2', 'start'])
 })

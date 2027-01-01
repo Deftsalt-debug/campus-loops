@@ -40,6 +40,7 @@ export default defineConfig({
       ],
   webServer: externalBase ? undefined : [
     { command: 'npm run preview -- --host 127.0.0.1 --port 4175 --strictPort', url: 'http://127.0.0.1:4175/', reuseExistingServer: !process.env.CI },
-    { command: 'npm run preview -- --host 127.0.0.1 --port 4176 --strictPort --base /campus-loops/', url: 'http://127.0.0.1:4176/campus-loops/', reuseExistingServer: !process.env.CI },
+    // Both previews read the same build on separate ports. Only the second needs a parallel Vite process.
+    { command: 'npm run preview -- --host 127.0.0.1 --port 4176 --strictPort --base /campus-loops/ --bypass-lock', url: 'http://127.0.0.1:4176/campus-loops/', reuseExistingServer: !process.env.CI },
   ],
 })

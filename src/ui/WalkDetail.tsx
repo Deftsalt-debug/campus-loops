@@ -59,7 +59,6 @@ export const WalkDetail = memo(function WalkDetail({ plan, index, count, dataset
     setCopyFallback(null)
     trigger?.focus({ preventScroll: true })
   }
-  let stopNumber = 0
 
   // A pin tapped on the map brings its row into view beside it.
   useEffect(() => {
@@ -127,6 +126,12 @@ export const WalkDetail = memo(function WalkDetail({ plan, index, count, dataset
     </li>
   )
 
+  const stopNumbers: (number | null)[] = []
+  let stopNumber = 0
+  for (const visit of plan.visits) {
+    stopNumbers.push(visit.dwellSec > 0 ? ++stopNumber : null)
+  }
+
   return (
     <article className="detail" aria-labelledby="detail-title">
       <header className="detail-head">
@@ -148,7 +153,7 @@ export const WalkDetail = memo(function WalkDetail({ plan, index, count, dataset
         {row('start', 0, startSec, <i>S</i>, <>Leave <b>{startName}</b></>, `the start, ${startName}`)}
         {plan.visits.map((v, i) => row(
           i, i + 1, startSec + v.arriveOffsetSec,
-          v.dwellSec > 0 ? <i>{++stopNumber}</i> : <i className="pass" />,
+          stopNumbers[i] !== null ? <i>{stopNumbers[i]}</i> : <i className="pass" />,
           <>
             {v.dwellSec > 0 ? <b>{v.name}</b> : <>Pass {v.name}</>}
             <small>
