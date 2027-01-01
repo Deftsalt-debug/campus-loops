@@ -79,9 +79,6 @@ export function GoogleRouteMap({ libs, mapId, onFatal, dataset, plans, selectedI
     const base = datasetRef.current
     let active = true
     let loaded = false
-    const timer = window.setTimeout(() => {
-      if (active && !loaded) callbacks.current.onFatal('Google Maps took too long to load. Showing the free street map instead.')
-    }, 25_000)
     const m = new libs.maps.Map(container, {
       mapId,
       center: { lat: base.location.lat, lng: base.location.lng },
@@ -110,6 +107,9 @@ export function GoogleRouteMap({ libs, mapId, onFatal, dataset, plans, selectedI
     view.onRemove = () => {}
     view.setMap(m)
     overlay.current = view
+    const timer = window.setTimeout(() => {
+      if (active && !loaded) callbacks.current.onFatal('Google Maps took too long to load. Showing the free street map instead.')
+    }, 25_000)
     const listeners = [
       m.addListener('tilesloaded', () => {
         if (!active || loaded) return

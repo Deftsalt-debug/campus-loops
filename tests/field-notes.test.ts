@@ -187,13 +187,20 @@ describe('field notebook persistence', () => {
     };
     const notes: FieldNote[] = [];
     let candidate = { ...entry, id: 'note-0' };
-    while (JSON.stringify({ schemaVersion: 1, notes: [...notes, candidate] }).length <= 1_000_000) {
+    // Count each escaped entry once, including the comma after the first note.
+    let encodedLength = JSON.stringify({ schemaVersion: 1, notes }).length;
+    while (true) {
+      const nextLength = encodedLength + (notes.length ? 1 : 0) + JSON.stringify(candidate).length;
+      if (nextLength > 1_000_000) break;
       notes.push(candidate);
+      encodedLength = nextLength;
       candidate = { ...entry, id: `note-${notes.length}` };
     }
     expect(notes.length).toBeLessThan(MAX_FIELD_NOTES);
     const store = memoryStore(notes);
     const before = store.value;
+    expect(before.length).toBe(encodedLength);
+    expect(JSON.stringify({ schemaVersion: 1, notes: [...notes, candidate] }).length).toBeGreaterThan(1_000_000);
     expect(readFieldNotes(store).status).toBe('ready');
     expect(saveFieldNote(candidate, store)).toBe('unavailable');
     expect(store.value).toBe(before);

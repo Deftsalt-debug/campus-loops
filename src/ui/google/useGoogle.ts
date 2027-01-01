@@ -7,7 +7,7 @@ import type { GoogleLibraries } from './loader'
 export type GoogleState =
   | { status: 'off'; message: string | null }
   | { status: 'loading' }
-  | { status: 'ready'; libs: GoogleLibraries; live: LivePlaces; mapId: string }
+  | { status: 'ready'; libs: GoogleLibraries; live: LivePlaces; mapId: string; onMapFailure: (message:string) => void }
   | { status: 'failed'; message: string }
 
 const REJECTED = 'Google Maps isn’t available on this site right now, so this is the free street map.'
@@ -29,6 +29,13 @@ export function useGoogle(dataset: Dataset | null): GoogleState {
     const config = googleConfig
     let active = true
     let stopWatching = () => {}
+    // Script loads can hang without rejecting. Don't replace the fallback
+    // later if an abandoned provider request eventually resolves.
+    const timeout = window.setTimeout(() => {
+      active = false
+      stopWatching()
+      setState({status:'failed',message:UNREACHABLE})
+    }, 15_000)
     // The loader and Places service are fetched only when a key is configured.
     Promise.all([import('./loader'), import('./livePlaces')])
       .then(async ([loader, places]) => {
@@ -45,13 +52,17 @@ export function useGoogle(dataset: Dataset | null): GoogleState {
             live = new places.LivePlaces(libs.places, places.campusArea(dataset))
             services.set(dataset.datasetVersion, live)
           }
-          setState({ status: 'ready', libs, live, mapId: config.mapId })
+          setState({
+            status:'ready',libs,live,mapId:config.mapId,
+            onMapFailure:message=>{if(active)setState({status:'failed',message})},
+          })
         } catch {
           if (active) setState({ status: 'failed', message: loader.googleAuthFailed() ? REJECTED : UNREACHABLE })
         }
       })
       .catch(() => { if (active) setState({ status: 'failed', message: UNREACHABLE }) })
-    return () => { active = false; stopWatching() }
+      .finally(() => window.clearTimeout(timeout))
+    return () => { active = false; window.clearTimeout(timeout); stopWatching() }
   }, [dataset])
 
   return state

@@ -43,15 +43,18 @@ const mapSearch = (page: Page) => page.getByRole('searchbox', { name: 'Find a pl
 const fake = <T,>(page: Page, read: (state: Record<string, any>) => T) => page.evaluate(read, undefined as never).catch(() => null) as Promise<T>
 const requests = (page: Page) => page.evaluate(() => (window as any).__fakeGoogle.requests as { autocomplete: number; details: number; nearby: number })
 
-async function useFakeGoogle(page: Page, options: { reject?: boolean } = {}) {
+async function useFakeGoogle(page: Page, options: { reject?: boolean; failMap?: boolean; starbucksStatus?: string } = {}) {
   const script = await readFile(new URL('./fake-google-maps.js', import.meta.url), 'utf8')
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.clock.setFixedTime(new Date('2026-10-05T04:30:00Z')) // Monday 10:00 IST
-  await page.addInitScript(({ venues, reject }) => {
+  const venues = VENUES.map((venue) => venue.displayName === 'Starbucks Coffee' && options.starbucksStatus
+    ? { ...venue, businessStatus: options.starbucksStatus } : venue)
+  await page.addInitScript(({ venues, reject, failMap }) => {
     ;(window as any).__fakeVenues = venues
     ;(window as any).__fakeGoogleRejectKey = reject
-  }, { venues: VENUES, reject: Boolean(options.reject) })
+    ;(window as any).__fakeGoogleFailMap = failMap
+  }, { venues, reject: Boolean(options.reject), failMap: Boolean(options.failMap) })
   const scriptUrls: string[] = []
   await page.route('https://maps.googleapis.com/**', (route) => {
     scriptUrls.push(route.request().url())
@@ -59,6 +62,9 @@ async function useFakeGoogle(page: Page, options: { reject?: boolean } = {}) {
       ? route.fulfill({ contentType: 'text/javascript', body: script })
       : route.abort()
   })
+  // A local style keeps fallback rendering independent of the tile service.
+  await page.route('https://tiles.openfreemap.org/styles/liberty', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] }, headers: { 'Access-Control-Allow-Origin': '*' } }))
   return { errors, scriptUrls }
 }
 
@@ -134,6 +140,17 @@ test('Google map draws walks, finds live venues and plans to them', async ({ pag
   expect(decodeURIComponent(new URL(page.url()).hash)).toContain(`g_${SNACK}`)
   expect((await requests(page)).details).toBe(1)
 
+  await page.getByRole('button',{name:'Save',exact:true}).click()
+  await page.getByRole('button',{name:'Walk it now with a live timer'}).click()
+  await expect(page.getByRole('region',{name:'Walk in progress'})).toBeVisible()
+  const storage=await page.evaluate(()=>[localStorage.getItem('campus-loops-saved-v1'),sessionStorage.getItem('campus-loops:walk-session')])
+  for(const entry of storage){
+    expect(entry).toContain(SNACK)
+    expect(entry).not.toContain('The Snack Shack')
+    expect(entry).not.toContain('regularOpeningHours')
+  }
+  await page.getByRole('button',{name:'End walk'}).click()
+
   // The shared link reloads Google's details and rebuilds the same walk.
   const shared = page.url()
   await page.goto('about:blank')
@@ -193,6 +210,48 @@ test('basemap venues, saved matches, unreachable spots and category lists', asyn
   expect(observed.errors).toEqual([])
 })
 
+for (const [status, message] of [
+  ['CLOSED_TEMPORARILY', 'temporarily closed'],
+  ['CLOSED_PERMANENTLY', 'permanently closed'],
+]) {
+  test(`a saved match cannot override a listing that is ${message}`, async ({ page }) => {
+    await useFakeGoogle(page, { starbucksStatus: status })
+    await openGoogleMap(page)
+    await mapSearch(page).fill('starbucks')
+    await page.getByRole('list', { name: 'Google Maps places' }).getByRole('button', { name: /Starbucks Coffee/ }).click()
+    const card = page.getByRole('region', { name: 'Place details: Starbucks Coffee', exact: true })
+    await expect(card).toContainText(`Google Maps lists this place as ${message}.`)
+    await expect(card.getByRole('button', { name: 'Add to walk' })).toHaveCount(0)
+    await expect(card.getByRole('link', { name: 'Google Maps' })).toBeVisible()
+  })
+}
+
+for (const failure of ['chunk', 'constructor']) {
+  test(`Google map ${failure} failure preserves the planner and walk controls`, async ({ page }) => {
+    const observed = await useFakeGoogle(page, { failMap: failure === 'constructor' })
+    let blocked = false
+    if (failure === 'chunk') {
+      await page.route('**/GoogleRouteMap-*.js', (route) => {
+        blocked = true
+        return route.abort()
+      })
+    }
+    await page.goto('./', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('.map-fallback')).toContainText('free street map')
+    expect(observed.scriptUrls).toHaveLength(1)
+    expect(blocked).toBe(failure === 'chunk')
+    await expect(page.locator('.vector-map-shell')).toHaveAttribute('data-map-status', 'ready')
+    await expect(page.locator('.map-place-marker')).toHaveCount(18)
+    await expect(page.getByRole('list', { name: 'Suggested walks' }).getByRole('button')).toHaveCount(3)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('campus-loops-saved-v1'))).toBeTruthy()
+    await page.getByRole('button', { name: 'Walk it now with a live timer' }).click()
+    await expect(page.getByRole('region', { name: 'Walk in progress' })).toBeVisible()
+    await page.getByRole('button', { name: 'End walk' }).click()
+    expect(observed.errors).toEqual([])
+  })
+}
+
 test('phones open live venues full screen', async ({ page }, testInfo) => {
   const observed = await useFakeGoogle(page)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -223,4 +282,25 @@ test('a rejected Google key falls back to the free street map', async ({ page },
   await page.getByRole('button', { name: 'Dismiss map notice', exact: true }).click()
   await expect(page.locator('.map-fallback')).toHaveCount(0)
   expect(observed.errors).toEqual([])
+})
+
+test('an empty nearby list settles and a dismissed search spends no extra request', async ({page})=>{
+  await useFakeGoogle(page)
+  await openGoogleMap(page)
+  await page.evaluate(async ()=>{
+    const provider=window as typeof window & {__fakeGoogle:{requests:{nearby:number}}}
+    const lib=await google.maps.importLibrary('places') as google.maps.PlacesLibrary
+    lib.Place.searchNearby=async()=>{
+      provider.__fakeGoogle.requests.nearby++
+      return {places:[]}
+    }
+  })
+  await page.getByRole('group',{name:'Places on the map'}).getByRole('button',{name:'Outdoors'}).click()
+  await expect(page.locator('.map-live-status')).toHaveText('No matching Google Maps places nearby.')
+  await mapSearch(page).fill('unfinished query')
+  await page.keyboard.press('Escape')
+  // Let another search finish past the debounce interval.
+  await mapSearch(page).fill('book hub')
+  await expect(page.getByRole('list',{name:'Google Maps places'})).toContainText('Manipal Book Hub')
+  expect((await requests(page)).autocomplete).toBe(1)
 })

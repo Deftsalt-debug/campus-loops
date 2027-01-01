@@ -42,7 +42,11 @@ export function trueSeconds(edge: Edge, ascentM: number, model: CostModel): numb
  * Plans always report trueSeconds, never this weight.
  */
 export function routingWeight(edge: Edge, ascentM: number, model: CostModel): number {
-  const seconds = trueSeconds(edge, ascentM, model);
+  return applyRainPenalty(edge, trueSeconds(edge, ascentM, model), model);
+}
+
+/** Apply the route preference to the already validated walking time. */
+export function applyRainPenalty(edge: Edge, seconds: number, model: CostModel): number {
   if (!Number.isFinite(model.rainUncoveredMultiplier) || model.rainUncoveredMultiplier < 1) {
     throw new RangeError('rainUncoveredMultiplier must be finite and at least 1');
   }

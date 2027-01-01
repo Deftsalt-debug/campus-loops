@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/core/planner/config';
 import { OCCASION_IDS, OCCASIONS } from '../src/core/planner/occasions';
@@ -70,10 +71,11 @@ describe('plan invariants across the request matrix', () => {
       // Continuous walk that starts and ends at the start.
       let at = startNode;
       for (const id of p.edgeIds) {
-        const e = edges.get(id)!;
-        expect(e.from).toBe(at);
-        expect(e.allowed).toBe(true);
-        if (req.avoidSteps) expect(e.steps).toBe(false);
+        const e = edges.get(id);
+        assert.ok(e, `Missing edge ${id}`);
+        assert.equal(e.from, at, `Disconnected edge ${id}`);
+        assert.equal(e.allowed, true, `Forbidden edge ${id}`);
+        if (req.avoidSteps) assert.equal(e.steps, false, `Steps on edge ${id}`);
         at = e.to;
       }
       expect(at).toBe(startNode);

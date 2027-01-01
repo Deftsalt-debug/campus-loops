@@ -1,3 +1,4 @@
+import { routeName } from './outing'
 import type { Plan } from '../core/types'
 import { km, mins, rupees } from './format'
 import './PlanComparison.css'
@@ -5,7 +6,6 @@ import './PlanComparison.css'
 interface Props { plans: Plan[]; selectedId: string | null; onSelect: (id: string) => void }
 
 export function PlanComparison({ plans, selectedId, onSelect }: Props) {
-  if (plans.length < 2) return null
   return (
     <div className="plan-comparison">
       <p className="hint">Total time includes stops and your return buffer. Spare time is what remains before your deadline, after that buffer. Costs are estimates per person.</p>
@@ -14,7 +14,7 @@ export function PlanComparison({ plans, selectedId, onSelect }: Props) {
           <caption className="sr-only">Compare time, walking distance and estimated cost</caption>
           <thead><tr><th scope="col">Walk</th>{plans.map((plan, index) => <th key={plan.id} scope="col">
             <button type="button" className="comparison-choice" aria-pressed={selectedId === plan.id} onClick={() => onSelect(plan.id)}>
-              <span>{index + 1}. {plan.name}</span><small>{selectedId === plan.id ? 'Selected' : 'Select walk'}</small>
+              <span>{index + 1}. {routeName(plan)}</span><small>{selectedId === plan.id ? 'Selected' : 'Select walk'}</small>
             </button>
           </th>)}</tr></thead>
           <tbody>

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from 'vitest';
 import { plan, rebuildPlan } from '../src/core/planner/plan';
 import { OCCASION_IDS, OCCASIONS } from '../src/core/planner/occasions';
@@ -71,12 +72,13 @@ function checkPlan(walk: Plan, request: PlanRequest, now: Date) {
   const nodeAt = [start.nodeId];
   const walkingAt = [0];
   let distance = 0;
+  // Keep strict per-edge checks without constructing matchers for every hop.
   for (const id of walk.edgeIds) {
-    const edge = edges.get(id)!;
-    expect(edge).toBeDefined();
-    expect(edge.from).toBe(nodeAt[nodeAt.length - 1]);
-    expect(edge.allowed).toBe(true);
-    if (request.avoidSteps) expect(edge.steps).toBe(false);
+    const edge = edges.get(id);
+    assert.ok(edge, `Missing edge ${id}`);
+    assert.equal(edge.from, nodeAt[nodeAt.length - 1], `Disconnected edge ${id}`);
+    assert.equal(edge.allowed, true, `Forbidden edge ${id}`);
+    if (request.avoidSteps) assert.equal(edge.steps, false, `Steps on edge ${id}`);
     nodeAt.push(edge.to);
     const fromElevation = nodes.get(edge.from)?.elevationM;
     const toElevation = nodes.get(edge.to)?.elevationM;

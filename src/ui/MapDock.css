@@ -190,3 +190,23 @@
 .map-fallback p { flex: 1; margin: 0; font-size: 0.74rem; line-height: 1.4; }
 .map-fallback button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #53677b; cursor: pointer; }
 .map-fallback button:hover { background: #edf3f8; color: #1769c2; }
+
+/* Keep all four filters visible beside the expand and fit controls. */
+.map-categories { display:grid; grid-template-columns: auto auto auto auto; gap: 4px; }
+.map-categories button { justify-content:center; padding:0 8px; }
+.map-explorer { container-type:inline-size; }
+@container (max-width: 342px) {
+  .map-categories button { font-size: .74rem; padding-inline:4px; }
+  .map-categories button svg { display:none; }
+}
+@container (max-width: 248px) {
+  .map-categories { gap: 2px; }
+  .map-categories button { font-size: .68rem; padding-inline:2px; }
+  .map-search-box { padding-left: 8px; gap: 6px; }
+  .map-search-box > svg { width: 16px; }
+}
+.map-search-results b, .map-card-note, .map-place-card h3 { overflow-wrap:anywhere; }
+@media(max-width:959px) {
+  .map-dock:not(.is-expanded) { height: clamp(380px, 54dvh, 485px); }
+  .map-route-card { padding: 10px; }
+}

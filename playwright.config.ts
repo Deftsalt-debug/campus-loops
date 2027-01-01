@@ -10,7 +10,8 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
-  workers: 1,
+  // Overlap independent spec files locally. Keep published-site traffic serial.
+  workers: externalBase ? 1 : 2,
   // A second complete pass is explicit in CI; failures must not disappear in retries.
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
