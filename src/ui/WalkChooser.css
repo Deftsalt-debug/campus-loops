@@ -44,7 +44,6 @@
 }
 .walk[aria-pressed='true'] .walk-num { background: var(--accent); color: var(--accent-ink); }
 .walk-fit { color: var(--accent); font-size: 0.85rem; font-weight: 620; }
-.walk-fit:empty { display: none; }
 .walk-stats {
   display: flex; align-items: center; flex-wrap:wrap; gap: 2px 9px;
   color:var(--muted); font-size: .77rem; font-variant-numeric:tabular-nums;

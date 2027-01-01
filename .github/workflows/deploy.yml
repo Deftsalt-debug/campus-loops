@@ -30,7 +30,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=moderate
-      # Lint, typecheck, every test, production build.
       - run: npm run verify
       - name: Check routing parity and reproduce the saved campus graph offline
         run: |

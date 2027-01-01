@@ -41,6 +41,7 @@
   class FakeMap extends MVCObject {
     constructor(div, options) {
       super()
+      if (window.__fakeGoogleFailMap) throw new Error('Simulated Google Map constructor failure')
       this.div = div
       this.options = { ...options }
       this.zoom = options.zoom
@@ -122,13 +123,11 @@
       await new Promise((resolve) => setTimeout(resolve, 40))
       if (!data) throw new Error('NOT_FOUND')
       Object.assign(this, point(data))
-      if (data.regularOpeningHours) this.regularOpeningHours = data.regularOpeningHours
       return { place: this }
     }
     static async searchNearby(request) {
       state.requests.nearby++
       state.nearbyFields.push(request.fields)
-      state.lastNearby = request
       const matches = venues.filter((venue) => venue.types.some((type) => request.includedTypes.includes(type)))
       return {
         places: matches.slice(0, request.maxResultCount).map((venue) => Object.assign(new Place({ id: venue.id }), {

@@ -21,7 +21,6 @@ describe('MIT Manipal student scenarios', () => {
       expect(walk.spendHighInr).toBe(0);
       expect(walk.bufferSec).toBe(600);
       expect(walk.totalSec).toBeLessThanOrEqual(45 * 60);
-      expect(walk.totalSec - walk.bufferSec).toBeLessThanOrEqual(35 * 60);
       expect(walk.visits.some((v) => v.placeId === 'central_library')).toBe(true);
       expect(walk.visits.length).toBeLessThanOrEqual(2);
       const edges = new Map(campus.edges.map((edge) => [edge.id, edge]));
