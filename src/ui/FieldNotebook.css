@@ -2,10 +2,8 @@
 .field-notebook > .hint { margin: 8px 0; }
 .field-note-form { display: grid; gap: 8px; margin: 18px 0; }
 .field-note-form label { font-size: 0.83rem; font-weight: 600; }
-.field-note-form .input { width: 100%; min-width: 0; }
 .field-note-form textarea { resize: vertical; line-height: 1.5; min-height: 88px; }
 .field-note-form > .btn { justify-self: start; }
-.field-note-form > .hint { margin: 0; }
 .field-note-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
 .field-note-grid > div { display: grid; gap: 8px; min-width: 0; }
 .field-note-tools { margin: 12px 0; }

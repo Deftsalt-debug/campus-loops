@@ -8,7 +8,6 @@ import type { Edge, Place } from '../types';
 export interface Leg {
   edges: Edge[];
   seconds: number;
-  meters: number;
 }
 
 /** A scheduled visit before it is turned into a user-facing Visit. */
@@ -147,7 +146,6 @@ function routeNetwork({ graph, model, startNode }: Inputs, loopOptions: LoopOpti
   const toLeg = (edges: Edge[]): Leg => ({
     edges,
     seconds: edges.reduce((sum, e) => sum + edgeSeconds(e), 0),
-    meters: edges.reduce((sum, e) => sum + e.meters, 0),
   });
 
   const loops = new Map<string, Leg | null>();
