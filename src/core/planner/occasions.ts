@@ -11,7 +11,6 @@ export interface OccasionRule {
 }
 
 export interface OccasionProfile {
-  id: Occasion;
   label: string;
   blurb: string;
   /** Up to two rules; each matching rule is one point (0–2 per place). */
@@ -28,7 +27,6 @@ export interface OccasionProfile {
 
 export const OCCASIONS: Record<Occasion, OccasionProfile> = {
   date: {
-    id: 'date',
     label: 'Date',
     blurb: 'Scenic stops and somewhere cozy, at an unhurried pace.',
     rules: [
@@ -40,7 +38,6 @@ export const OCCASIONS: Record<Occasion, OccasionProfile> = {
     rank: 'stops',
   },
   friends: {
-    id: 'friends',
     label: 'Friends',
     blurb: 'Lively places to hang out and something to eat.',
     rules: [
@@ -52,7 +49,6 @@ export const OCCASIONS: Record<Occasion, OccasionProfile> = {
     rank: 'stops',
   },
   catchup: {
-    id: 'catchup',
     label: 'Catch-up',
     blurb: 'Quiet spots to sit and talk properly.',
     rules: [
@@ -64,7 +60,6 @@ export const OCCASIONS: Record<Occasion, OccasionProfile> = {
     rank: 'stops',
   },
   meeting: {
-    id: 'meeting',
     label: 'Walking meeting',
     blurb: 'Calm, short and focused. At most two stops, away from crowds.',
     rules: [
@@ -77,7 +72,6 @@ export const OCCASIONS: Record<Occasion, OccasionProfile> = {
     maxStops: 2,
   },
   guest: {
-    id: 'guest',
     label: 'Show someone around',
     blurb: 'Landmarks and photo spots for a visitor.',
     rules: [
@@ -89,7 +83,6 @@ export const OCCASIONS: Record<Occasion, OccasionProfile> = {
     rank: 'stops',
   },
   solo: {
-    id: 'solo',
     label: 'Solo reset',
     blurb: 'A calm walk alone with green, quiet places.',
     rules: [
@@ -101,7 +94,6 @@ export const OCCASIONS: Record<Occasion, OccasionProfile> = {
     rank: 'stops',
   },
   study_break: {
-    id: 'study_break',
     label: 'Study break',
     blurb: 'A quick snack and a stretch, then back to work.',
     rules: [
@@ -114,7 +106,6 @@ export const OCCASIONS: Record<Occasion, OccasionProfile> = {
     maxStops: 2,
   },
   active: {
-    id: 'active',
     label: 'Active walk',
     blurb: 'Mostly walking, hills welcome. Stops are optional.',
     rules: [],

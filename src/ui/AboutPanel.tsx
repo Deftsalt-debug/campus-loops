@@ -1,3 +1,4 @@
+import { ConfirmAction } from './ConfirmAction'
 import osmSnapshot from '../../data/osm/snapshot.json'
 import type { Dataset } from '../core/types'
 import { clearLogs, readLogs } from '../storage/calibrationLog'
@@ -71,7 +72,13 @@ export function AboutPanel({ dataset, logCount, onLogsChanged, notify, liveMaps 
         {status === 'unavailable' && <p className="notice" role="status">Browser storage is unavailable. Calibration logs cannot be saved, exported or cleared.</p>}
         <div className="row">
           <button type="button" className="btn" onPointerDown={ripple} onClick={exportLogs} disabled={status === 'unavailable' || logs.length === 0}>Export JSON</button>
-          <button type="button" className="btn ghost" onPointerDown={ripple} onClick={() => { const ok = clearLogs(); onLogsChanged(); notify(ok ? 'Calibration log cleared' : 'Storage is unavailable in this browser') }}>Clear</button>
+          <ConfirmAction label="Clear" disabled={status === 'unavailable' || (status === 'ready' && !logs.length)}
+          warning="Clear the entire calibration log on this device, including unreadable records? Export a copy first."
+          onConfirm={() => {
+            const ok = clearLogs()
+            onLogsChanged()
+            notify(ok ? 'Calibration log cleared' : 'Storage is unavailable in this browser')
+          }} />
           <button type="button" className="btn ghost" onPointerDown={ripple} onClick={onLogsChanged}>Refresh</button>
         </div>
       </section>

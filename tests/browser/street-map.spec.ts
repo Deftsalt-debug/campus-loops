@@ -41,7 +41,8 @@ async function photograph(page: Page, testInfo: TestInfo, name: string) {
 
 function assertActualBasemap(resources: { url: string; status: number }[]) {
   expect(resources.filter(({ status }) => status >= 400), 'Every requested map resource must load successfully').toEqual([])
-  for (const pattern of [/\/styles\/liberty$/, /\/planet$/, /\/planet\/.+\.pbf$/, /\/fonts\/.+\.pbf$/, /\/sprites\/.+\.png$/]) {
+  // The Liberty style can switch between its primary and backup planet datasets.
+  for (const pattern of [/\/styles\/liberty$/, /\/(?:backup_)?planet$/, /\/(?:backup_)?planet\/.+\.pbf$/, /\/fonts\/.+\.pbf$/, /\/sprites\/.+\.png$/]) {
     expect(resources.some(({ url, status }) => pattern.test(url) && status === 200), `Real basemap resource ${pattern}`).toBe(true)
   }
 }

@@ -12,7 +12,7 @@ export const SHARE_VERSION = '1';
 const MAX_LENGTH = 2000;
 const DECIMAL = /^\d+(?:\.\d+)?$/;
 
-function isPlanIdentifier(id: string): boolean {
+export function isPlanIdentifier(id: string): boolean {
   if (id.startsWith('c:')) return isShareIdentifier(id.slice(2));
   if (!id.startsWith('g:') && !id.startsWith('l:')) return false;
   const stops = id.slice(2).split('.');
@@ -127,4 +127,10 @@ export function decodeShare(hash: string): DecodeResult {
       },
     },
   };
+}
+
+/** Keep only the dataset selector when handing a route to another person or calendar. */
+export function walkUrl(page: Pick<Location, 'origin' | 'pathname' | 'search'>, hash: string) {
+  const fixture = new URLSearchParams(page.search).get('data') === 'fixture';
+  return page.origin + page.pathname + (fixture ? '?data=fixture' : '') + hash;
 }

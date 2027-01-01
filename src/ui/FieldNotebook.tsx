@@ -1,3 +1,4 @@
+import { ConfirmAction } from './ConfirmAction'
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Dataset } from '../core/types'
@@ -90,12 +91,14 @@ export function FieldNotebook({ dataset, notify }: Props) {
       {snapshot.status === 'unsupported' && <p className="field-note-error" role="status">{ERRORS.unsupported}</p>}
       {snapshot.status === 'corrupt' && <div className="field-note-error" role="status">
         <p>Some saved data could not be read. Changes are paused to protect your notebook. Export readable notes before repairing; repair discards unreadable entries.</p>
-        <button type="button" className="btn" onClick={() => {
-          const ok = repairFieldNotes()
-          setSnapshot(readFieldNotes())
-          setError(ok ? '' : 'Could not repair the notebook. Browser storage may be blocked or full.')
-          if (ok) notify('Notebook repaired; readable notes were kept')
-        }}>Repair notebook</button>
+        <ConfirmAction label="Repair notebook"
+          warning="Repair will permanently discard unreadable field notes. Export the readable ones first."
+          onConfirm={() => {
+            const ok = repairFieldNotes()
+            setSnapshot(readFieldNotes())
+            setError(ok ? '' : 'Could not repair the notebook. Browser storage may be blocked or full.')
+            if (ok) notify('Notebook repaired; readable notes were kept')
+          }} />
       </div>}
 
       <form className="field-note-form" onSubmit={save} aria-describedby={`${id}-privacy`}>
