@@ -143,6 +143,14 @@ describe('turning a Google venue into a planner stop', () => {
     expect(toLivePlace(demo, venue({ placeId: 'bad.id' }), '2026-10-03')).toMatchObject({ ok: false, reason: 'BAD_ID' });
   });
 
+  it('reports a closure even when the provider ID is too long to store', () => {
+    const placeId = 'A'.repeat(119);
+    for (const businessStatus of ['CLOSED_TEMPORARILY', 'CLOSED_PERMANENTLY'] as const) {
+      expect(toLivePlace(demo, venue({ placeId, businessStatus }), '2026-10-03')).toMatchObject({ ok: false, reason: 'CLOSED' });
+    }
+    expect(toLivePlace(demo, venue({ placeId, businessStatus: 'OPERATIONAL' }), '2026-10-03')).toMatchObject({ ok: false, reason: 'BAD_ID' });
+  });
+
   it('treats a café without listed hours as unconfirmed, but an open space as always open', () => {
     const cafe = toLivePlace(demo, venue({ periods: null }), '2026-10-03');
     expect(cafe.ok && cafe.place.hoursStatus).toBe('unknown');

@@ -104,3 +104,18 @@ export function stopTimeError(minutes: number): string | null {
     ? null
     : `Choose between 0 and ${DEFAULT_CONFIG.maxDwellMin} minutes, or reset to the default.`
 }
+
+export interface StopTime { place: Place; minutes: number; custom: boolean; error: string | null }
+
+/**
+ * Must-visits first, then other places with a custom time from a shared link or
+ * an earlier choice. They stay listed so an invalid time can always be fixed.
+ */
+export function stopTimes(places: Place[], required: readonly string[], overrides: Record<string, number> = {}): StopTime[] {
+  const ids = new Set([...required.filter(Boolean), ...Object.keys(overrides)])
+  return [...ids].flatMap((id) => places.filter((p) => p.id === id)).map((place) => {
+    const custom = Object.hasOwn(overrides, place.id)
+    const minutes = custom ? overrides[place.id] : place.dwellDefaultMin
+    return { place, minutes, custom, error: stopTimeError(minutes) }
+  })
+}

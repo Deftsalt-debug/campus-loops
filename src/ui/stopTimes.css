@@ -14,9 +14,6 @@
   font-weight: 600;
 }
 
-.stop-time {
-  min-width: 0;
-}
 
 .stop-time > label {
   overflow-wrap: anywhere;

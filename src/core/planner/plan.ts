@@ -1,11 +1,11 @@
-import { buildGraph } from '../graph/buildGraph';
+import { buildGraph, type Graph } from '../graph/buildGraph';
 import type { CostModel } from '../graph/edgeCost';
 import { formatMinutes, isHHMM, IST_OFFSET_MIN, parseHHMM, toIst } from '../time/clock';
 import { sunTimes } from '../time/sun';
 import type { Blocker, Dataset, DeadlineReason, Place, PlanContext, PlanRequest, PlanResult } from '../types';
 import { placeIneligibility, selectCandidates, type Ineligibility } from './candidates';
 import { DEFAULT_CONFIG, type PlannerConfig } from './config';
-import { createRequestContext, type Itinerary, type Limits, type RequestContext } from './context';
+import { createRequestContext, reuseRouting, type Itinerary, type Limits, type RequestContext } from './context';
 import { evaluateCurated } from './curated';
 import { pickDiverse } from './diversity';
 import { pathMetrics, scoreParts, toPlan } from './explain';
@@ -45,12 +45,33 @@ export function rebuildPlan(
   return run(dataset, request, now, config, planId);
 }
 
+/**
+ * Interactive use with one immutable dataset. The two access graphs and last
+ * network stay local to this planner. Replace it when the dataset changes.
+ * The stateless functions above remain safe for callers that mutate fixtures.
+ */
+export function preparePlanner(dataset: Dataset, config: PlannerConfig = DEFAULT_CONFIG) {
+  const graphs = new Map<boolean, Graph>();
+  const context = reuseRouting();
+  const getGraph = (avoidSteps: boolean) => {
+    let graph = graphs.get(avoidSteps);
+    if (!graph) {
+      graph = buildGraph(dataset, { avoidSteps });
+      graphs.set(avoidSteps, graph);
+    }
+    return graph;
+  };
+  return (request: PlanRequest, now: Date, onlyPlanId: string | null = null) =>
+    run(dataset, request, now, config, onlyPlanId, { getGraph, context });
+}
+
 function run(
   dataset: Dataset,
   request: PlanRequest,
   now: Date,
   config: PlannerConfig,
   onlyPlanId: string | null,
+  prepared?: { getGraph: (avoidSteps: boolean) => Graph; context: ReturnType<typeof reuseRouting> },
 ): PlanResult {
   const fail = (blocker: Blocker, context: PlanContext | null = null): PlanResult => ({
     plans: [],
@@ -123,14 +144,14 @@ function run(
   }
 
   // ---- Routing state for this request ----
-  const graph = buildGraph(dataset, { avoidSteps: request.avoidSteps });
+  const graph = prepared?.getGraph(request.avoidSteps) ?? buildGraph(dataset, { avoidSteps: request.avoidSteps });
   const model: CostModel = {
     paceMps: config.paceMps[request.pace],
     climbSecPerM: config.climbSecPerM,
     rain: request.rain,
     rainUncoveredMultiplier: config.rainUncoveredMultiplier,
   };
-  const ctx = createRequestContext({
+  const ctx = (prepared?.context ?? createRequestContext)({
     graph,
     model,
     startNode: start.nodeId,
@@ -280,10 +301,14 @@ function diagnose(
   const neither = run({ availableSec: Infinity, budgetInr: Infinity });
   if (neither.length > 0) {
     const minNeededMin = Math.ceil(Math.min(...neither.map((it) => it.totalSec)) / 60);
-    const minSpendInr = Math.min(...neither.map((it) => it.spendHighInr));
+    // The cheapest walk can take longer than the fastest. Quote a pair that
+    // actually occurs together within the same whole-minute allowance.
+    const minSpendInr = Math.min(...neither
+      .filter((it) => it.totalSec <= minNeededMin * 60)
+      .map((it) => it.spendHighInr));
     return {
       code: 'TIME_AND_BUDGET',
-      message: `Both time and budget are too tight. Suitable plans need at least ${minNeededMin} minutes and up to ₹${minSpendInr} per person.`,
+      message: `Both time and budget are too tight. The shortest option found needs ${minNeededMin} minutes and up to ₹${minSpendInr} per person.`,
       minNeededMin,
       minSpendInr,
     };
