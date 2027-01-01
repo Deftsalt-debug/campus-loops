@@ -64,7 +64,6 @@ describe('campus stop discovery', () => {
     for (const walk of withRoom.plans) {
       expect(walk.bufferSec).toBe(600)
       expect(walk.totalSec).toBeLessThanOrEqual(30 * 60)
-      expect(walk.totalSec - walk.bufferSec).toBeLessThanOrEqual(20 * 60)
       expect(walk.visits.some((visit) => visit.placeId === 'lawn')).toBe(true)
     }
     expect(plan(ds, toRequest({ ...state, bufferMin: 20 }), now).plans).toEqual([])

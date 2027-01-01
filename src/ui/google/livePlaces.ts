@@ -37,10 +37,6 @@ export function campusArea(dataset: Dataset, marginM = 300): CampusArea {
     south = Math.min(south, node.lat); north = Math.max(north, node.lat)
     west = Math.min(west, node.lng); east = Math.max(east, node.lng)
   }
-  if (!Number.isFinite(south)) {
-    const { lat, lng } = dataset.location
-    south = lat - 0.006; north = lat + 0.006; west = lng - 0.008; east = lng + 0.008
-  }
   const dLat = marginM / 111_320
   const dLng = marginM / (111_320 * Math.cos(((south + north) / 2) * Math.PI / 180))
   const bounds = { south: south - dLat, north: north + dLat, west: west - dLng, east: east + dLng }
@@ -78,7 +74,6 @@ export function venueFromPlace(place: google.maps.places.Place): LiveVenue | nul
       open: { day: period.open.day, hour: period.open.hour, minute: period.open.minute },
       close: period.close ? { day: period.close.day, hour: period.close.hour, minute: period.close.minute } : null,
     })) ?? null,
-    weekdayText: hours?.weekdayDescriptions ?? null,
     priceLevel: (optional(() => place.priceLevel) ?? null) as LiveVenue['priceLevel'],
     priceRangeInr: low === null ? null : { low, high: inr(range?.endPrice) },
     rating: optional(() => place.rating) ?? null,

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { googleMapsDirectionsUrl, googleMapsPlaceUrl, googleMapsSearchUrl } from '../core/export/googleMaps'
 import { planGeometry } from '../core/geo'
 import { googlePlaceIdOf, isLivePlaceId, liveCategory, type LiveConversion, type LiveVenue } from '../core/livePlaces'
@@ -17,6 +17,16 @@ import './MapDock.css'
 // Loaded only when a Google key is configured, so the free map stays light.
 const GoogleRouteMap = lazy(() => import('./google/GoogleRouteMap').then((module) => ({ default: module.GoogleRouteMap })))
 const googleLoading = <div className="map-shell vector-map-shell" data-map-status="loading"><div className="map" /><p className="map-status quiet" role="status">Loading Google Maps…</p></div>
+
+// Keep lazy-load and renderer failures inside the map. The provider owns fallback state.
+class GoogleMapBoundary extends Component<{ children: ReactNode; onFailure: (message: string) => void }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() {
+    this.props.onFailure('Google Maps could not start. Showing the free street map instead.')
+  }
+  render() { return this.state.failed ? null : this.props.children }
+}
 
 type MapProps = Omit<RouteMapProps, 'touchPan' | 'selectedPlaceId' | 'onSelectPlace' | 'visiblePlaceIds' | 'campusKey' | 'livePins' | 'selectedLive' | 'onSelectGooglePlace'>
 
@@ -330,10 +340,14 @@ export function MapDock({ wide, pending, title, subtitle, requiredPlaceIds = [],
           <Icon name={full ? 'collapse' : 'expand'} size={16} />
         </button>
       )}
-      {googleMap ? <Suspense fallback={googleLoading}><GoogleRouteMap {...map} libs={googleMap.libs} mapId={googleMap.mapId} onFatal={googleMap.onMapFailure}
-          touchPan={touchPan} refitKey={refitKey} campusKey={campusKey}
-          selectedPlaceId={selectedPlaceId} onSelectPlace={choosePlace} visiblePlaceIds={visiblePlaceIds}
-          livePins={livePins} selectedLive={liveVenue} onSelectGooglePlace={onSelectGooglePlace} /></Suspense>
+      {googleMap ? <GoogleMapBoundary onFailure={googleMap.onMapFailure}>
+          <Suspense fallback={googleLoading}>
+            <GoogleRouteMap {...map} libs={googleMap.libs} mapId={googleMap.mapId} onFatal={googleMap.onMapFailure}
+              touchPan={touchPan} refitKey={refitKey} campusKey={campusKey}
+              selectedPlaceId={selectedPlaceId} onSelectPlace={choosePlace} visiblePlaceIds={visiblePlaceIds}
+              livePins={livePins} selectedLive={liveVenue} onSelectGooglePlace={onSelectGooglePlace} />
+          </Suspense>
+        </GoogleMapBoundary>
         : googleWaiting ? googleLoading
         : <RouteMap {...map} touchPan={touchPan} refitKey={refitKey} campusKey={campusKey}
           selectedPlaceId={selectedPlaceId} onSelectPlace={choosePlace} visiblePlaceIds={visiblePlaceIds} />}
