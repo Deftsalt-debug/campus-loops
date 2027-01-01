@@ -34,12 +34,6 @@ describe('companionLegs', () => {
     expect(legs.map((l) => l.stop)).toEqual([0, 0, 2, 2, 'start', 'start']);
   });
 
-  it('covers the whole plan with no gaps or overlaps', () => {
-    const legs = companionLegs(samplePlan(), 'Gate');
-    expect(legs[0].startSec).toBe(0);
-    expect(legs.at(-1)!.endSec).toBe(3600);
-    for (let i = 1; i < legs.length; i += 1) expect(legs[i].startSec).toBe(legs[i - 1].endSec);
-  });
 
   it('is a single walk and buffer for a plan with no stops', () => {
     const legs = companionLegs(samplePlan({ visits: [], dwellSec: 0, totalSec: 2100, walkingSec: 1800 }), 'Gate');

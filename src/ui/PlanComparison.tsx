@@ -6,7 +6,6 @@ import './PlanComparison.css'
 interface Props { plans: Plan[]; selectedId: string | null; onSelect: (id: string) => void }
 
 export function PlanComparison({ plans, selectedId, onSelect }: Props) {
-  if (plans.length < 2) return null
   return (
     <div className="plan-comparison">
       <p className="hint">Total time includes stops and your return buffer. Spare time is what remains before your deadline, after that buffer. Costs are estimates per person.</p>

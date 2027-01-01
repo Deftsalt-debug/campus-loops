@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { googlePlaceIdOf, matchCataloguePlace, toLivePlace, withLivePlaces, type LiveConversion, type LiveVenue } from '../../core/livePlaces'
+import { googlePlaceIdOf, matchCataloguePlace, toLivePlace, venueClosure, withLivePlaces, type LiveConversion, type LiveVenue } from '../../core/livePlaces'
 import { toIst } from '../../core/time/clock'
 import type { Dataset, Place } from '../../core/types'
 import { LiveLimitError } from './limits'
@@ -17,7 +17,8 @@ export const todayIst = (now = new Date()) => {
 /** Planner place for a Google venue: the saved catalogue entry when it is the same place. */
 export function resolveVenue(dataset: Dataset, venue: LiveVenue): LiveConversion | { ok: true; catalogue: Place } {
   const saved = matchCataloguePlace(dataset, venue)
-  return saved ? { ok: true, catalogue: saved } : toLivePlace(dataset, venue, todayIst())
+  if (saved) return venueClosure(venue) ?? { ok: true, catalogue: saved }
+  return toLivePlace(dataset, venue, todayIst())
 }
 
 const failure = (error: unknown) => error instanceof LiveLimitError ? error.message

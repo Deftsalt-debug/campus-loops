@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG } from '../core/planner/config'
 import { OCCASION_IDS, OCCASIONS } from '../core/planner/occasions'
 import { googlePlaceIdOf } from '../core/livePlaces'
 import type { Dataset, Occasion, PlaceCategory } from '../core/types'
-import { CATEGORY_LABEL, findCampusPlaces, placeHoursNote, stopTimeError, toggleRequiredPlace, unconfirmedPlaceDetails, updateStopTime } from './campusPlaces'
+import { CATEGORY_LABEL, findCampusPlaces, placeHoursNote, stopTimes, toggleRequiredPlace, unconfirmedPlaceDetails, updateStopTime } from './campusPlaces'
 import { ripple, spotlight } from './effects'
 import { fromIstInput, rupees } from './format'
 import { Icon } from './icons'
@@ -69,8 +69,10 @@ export const OutingBuilder = memo(function OutingBuilder({ dataset, state, onCha
   useEffect(() => {
     if (!open || !tray.current) return
     const el = tray.current
-    // Prefer the current choice, then the first control. (A selector list would match in document order.)
-    const target = el.querySelector<HTMLElement>('.tray-card [aria-checked="true"], .tray-card [aria-pressed="true"]')
+    // Prefer a field that needs fixing, then the current choice, then the first control.
+    // (A selector list would match in document order.)
+    const target = el.querySelector<HTMLElement>('.tray-card [aria-invalid="true"]')
+      ?? el.querySelector<HTMLElement>('.tray-card [aria-checked="true"], .tray-card [aria-pressed="true"]')
       ?? el.querySelector<HTMLElement>('.tray-card input, .tray-card select, .tray-card button:not(.tray-done)')
     target?.focus({ preventScroll: true })
     const t = window.setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 260)
@@ -83,6 +85,12 @@ export const OutingBuilder = memo(function OutingBuilder({ dataset, state, onCha
 
   const start = dataset.starts.find((s) => s.id === state.startId)
   const mustCount = state.required.filter(Boolean).length
+  const stops = stopTimes(dataset.places, state.required, state.dwellOverridesMin)
+  const customStops = stops.filter((stop) => stop.custom)
+  const invalidStops = stops.filter((stop) => stop.error)
+  const stopsNote = invalidStops.length
+    ? open === 'stops' ? `stop-time-${stops.indexOf(invalidStops[0])}-error` : `${trayId}-stops-error`
+    : customStops.length && open !== 'stops' ? `${trayId}-stops-summary` : undefined
   const adjusted = adjustedOptions(state)
   const sentenceErrors: Partial<Record<Editor, string | null>> = {
     duration: durationError,
@@ -117,13 +125,19 @@ export const OutingBuilder = memo(function OutingBuilder({ dataset, state, onCha
       {Object.entries(sentenceErrors).map(([editor, error]) => error && open !== editor
         ? <p key={editor} className="error" id={`${trayId}-${editor}-error`} role="alert">{error}</p>
         : null)}
+      {invalidStops.length > 0 && open !== 'stops' && (
+        <p className="error" id={`${trayId}-stops-error`} role="alert">
+          Check the stop time for {invalidStops.map((stop) => stop.place.name).join(' and ')}. Choose between 0 and {DEFAULT_CONFIG.maxDwellMin} minutes.
+        </p>
+      )}
 
       <div className="tune-row" role="group" aria-label="Fine-tune">
         <button type="button" className="chip tune" aria-pressed={state.requireCafe} onPointerDown={ripple} onClick={() => onChange({ requireCafe: !state.requireCafe })}>
           <Icon name={state.requireCafe ? 'check' : 'coffee'} size={16} />Café stop
         </button>
-        <button ref={(el) => { tokens.current.stops = el }} type="button" className="chip tune" aria-expanded={open === 'stops'} aria-controls={trayId} onPointerDown={ripple} onClick={() => toggle('stops')}>
-          <Icon name="pin" size={16} />{mustCount ? `${mustCount} must-visit${mustCount > 1 ? 's' : ''}` : 'Must-visit'}
+        <button ref={(el) => { tokens.current.stops = el }} type="button" className="chip tune" aria-expanded={open === 'stops'} aria-controls={trayId}
+          aria-describedby={stopsNote} onPointerDown={ripple} onClick={() => toggle('stops')}>
+          <Icon name="pin" size={16} />{mustCount ? `${mustCount} must-visit${mustCount > 1 ? 's' : ''}` : customStops.length ? 'Stop times' : 'Must-visit'}
         </button>
         <button ref={(el) => { tokens.current.options = el }} type="button" className="chip tune" aria-expanded={open === 'options'} aria-controls={trayId}
           aria-describedby={previewError ? (open === 'options' ? 'preview-error' : `${trayId}-options-error`) : undefined} onPointerDown={ripple} onClick={() => toggle('options')}>
@@ -131,6 +145,11 @@ export const OutingBuilder = memo(function OutingBuilder({ dataset, state, onCha
           {adjusted.length > 0 && <span className="tune-badge" aria-label={`${adjusted.length} changed`}>{adjusted.length}</span>}
         </button>
       </div>
+      {customStops.length > 0 && !invalidStops.length && open !== 'stops' && (
+        <p className="tune-summary" id={`${trayId}-stops-summary`}>
+          Custom stop times: {customStops.map((stop) => `${stop.place.name}, ${stop.minutes} min`).join(' · ')}
+        </p>
+      )}
       {adjusted.length > 0 && open !== 'options' && <p className="tune-summary">{adjusted.join(' · ')}</p>}
 
       {state.previewAt && !previewError && (
@@ -262,10 +281,7 @@ function StopsEditor({ dataset, state, onChange, liveSearch }: { dataset: Datase
   const mapsQuery = `${query.trim() || 'cafes'} near MIT Manipal, Karnataka, India`
   const chosen = state.required.filter(Boolean).flatMap((id) => dataset.places.filter((p) => p.id === id))
   const full = state.required.every(Boolean)
-  // Keep custom times from shared links visible and editable, including when
-  // their place is no longer a must-visit, so invalid edits stay recoverable.
-  const timedIds = new Set([...state.required.filter(Boolean), ...Object.keys(state.dwellOverridesMin ?? {})])
-  const timed = [...timedIds].flatMap((id) => dataset.places.filter((p) => p.id === id))
+  const timed = stopTimes(dataset.places, state.required, state.dwellOverridesMin)
 
   return (
     <div className="form">
@@ -283,10 +299,7 @@ function StopsEditor({ dataset, state, onChange, liveSearch }: { dataset: Datase
         <fieldset className="stop-times" aria-describedby="stop-times-hint">
           <legend>Time at your stops</legend>
           <p className="hint" id="stop-times-hint">Walking time is added separately. Set 0 to pass by without stopping.</p>
-          {timed.map((place, index) => {
-            const custom = Object.hasOwn(state.dwellOverridesMin ?? {}, place.id)
-            const minutes = custom ? state.dwellOverridesMin![place.id] : place.dwellDefaultMin
-            const error = stopTimeError(minutes)
+          {timed.map(({ place, minutes, custom, error }, index) => {
             const id = `stop-time-${index}`
             return (
               <div className="field stop-time" key={place.id}>

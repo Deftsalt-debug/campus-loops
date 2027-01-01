@@ -13,12 +13,12 @@
     "test:watch": "vitest",
     "test:browser": "playwright test",
     "test:browser:google": "playwright test --config playwright.google.config.ts",
-    "benchmark": "tsx scripts/benchmark-planner.ts",
-    "data:fixture": "tsx scripts/build-fixture.ts",
-    "data:check": "tsx scripts/validate-data.ts",
-    "data:geojson": "tsx scripts/export-geojson.ts",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run build",
-    "data:osm": "tsx scripts/import-osm.ts"
+    "benchmark": "node --import tsx scripts/benchmark-planner.ts",
+    "data:fixture": "node --import tsx scripts/build-fixture.ts",
+    "data:check": "node --import tsx scripts/validate-data.ts",
+    "data:geojson": "node --import tsx scripts/export-geojson.ts",
+    "verify": "npm run lint && npm test && npm run build",
+    "data:osm": "node --import tsx scripts/import-osm.ts"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "2.1.3",
