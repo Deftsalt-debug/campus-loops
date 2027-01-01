@@ -21,12 +21,14 @@ The app loads the saved campus graph. Append `?data=fixture` for a synthetic tes
 npm run verify
 npm run data:check
 npm run benchmark
-npx playwright install chromium
+npx playwright install --only-shell chromium
 npm run test:browser -- --repeat-each=2
 npm run test:browser:google
 ```
 
-Verification runs Oxlint, TypeScript, Vitest and a Vite production build. The benchmark compares fresh and repeated route calculations and fails on a change in results. Browser tests cover the root and Pages paths, live OpenFreeMap tiles and offline use. The Google tests use a stub. CI also checks dependencies and reproduces the saved graph. Branch pushes run checks. Only main can publish to Pages.
+For a focused edit, run `npm test -- tests/edgeCost.test.ts` with the relevant test file. Before review, run `npm run verify` once across the combined changes. It runs Oxlint, up to four isolated Vitest workers, TypeScript and a Vite production build. The benchmark compares fresh and repeated route calculations and fails on a change in results. Browser tests cover the root and Pages paths, live OpenFreeMap tiles and offline use. The Google tests use a stub. CI also checks dependencies and reproduces the saved graph. Only main can publish to Pages.
+
+CI checks every PR update. On `codex/`, `pr/` and `dependabot/` branches, open a draft PR or use **Run workflow** in Actions for early feedback. Other branches still run on push.
 
 React renders the planner in `src/ui`. The framework-independent code in `src/core` filters candidate walks against time, budget, access and opening hours. The displayed map and live listing search sit outside that calculation. `src/storage` validates data before restoring it.
 

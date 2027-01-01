@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildGraph } from '../src/core/graph/buildGraph';
 import { edgeAscent, routingWeight, trueSeconds, type CostModel } from '../src/core/graph/edgeCost';
 import { createRequestContext } from '../src/core/planner/context';
@@ -67,9 +67,9 @@ describe('rain routing', () => {
     [...twoWay('open', 'S', 'T', 100), ...twoWay('sc', 'S', 'C', 65, { covered: true }), ...twoWay('ct', 'C', 'T', 65, { covered: true })],
   );
 
-  const ctxFor = (rain: boolean) =>
+  const ctxFor = (rain: boolean, graph = buildGraph(ds, { avoidSteps: false })) =>
     createRequestContext({
-      graph: buildGraph(ds, { avoidSteps: false }),
+      graph,
       model: { ...model, rain },
       startNode: 'S',
       weekday: 4,
@@ -89,6 +89,18 @@ describe('rain routing', () => {
     expect(dry.seconds).toBe(100);
     expect(wet.edges.map((e) => e.id)).toEqual(['sc:f', 'ct:f']);
     expect(wet.seconds).toBe(130); // true time, not the inflated routing weight
+  });
+
+  it.each([false, true])('reuses each walking cost for outbound, return and loop routing (rain=%s)', (rain) => {
+    const graph = buildGraph(ds, { avoidSteps: false });
+    const ascent = vi.spyOn(graph.ascent, 'get');
+    const ctx = ctxFor(rain, graph);
+    const outward = ctx.leg('S', 'T')!;
+    const home = ctx.leg('T', 'S')!;
+    expect(home.seconds).toBe(rain ? 130 : 100);
+    const alternate = ctx.loopHome('T', new Set(outward.edges.map((edge) => edge.segmentId)));
+    expect(alternate?.seconds).toBe(rain ? 100 : 130);
+    expect(ascent).toHaveBeenCalledTimes(graph.edges.size);
   });
 
   it('keeps a true-time lower bound for the way home', () => {

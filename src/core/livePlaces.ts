@@ -29,7 +29,6 @@ export interface LiveVenue {
   businessStatus?: GoogleBusinessStatus | null;
   /** Regular weekly hours in local (IST) time. Undefined: not requested; null: Google has none. */
   periods?: { open: GoogleTimePoint; close: GoogleTimePoint | null }[] | null;
-  weekdayText?: string[] | null;
   priceLevel?: GooglePriceLevel | null;
   /** Per-person range in INR when Google publishes one. */
   priceRangeInr?: { low: number; high: number | null } | null;
@@ -251,12 +250,18 @@ export type LiveConversion =
   | { ok: true; place: Place; snapM: number }
   | { ok: false; reason: 'BAD_ID' | 'CLOSED' | 'TOO_FAR' | 'NOT_A_STOP'; message: string };
 
-/** Turn a Google venue into a plannable stop, or say exactly why it cannot be one. */
-export function toLivePlace(dataset: Dataset, venue: LiveVenue, checkedOn: string): LiveConversion {
-  const id = livePlaceId(venue.placeId);
-  if (!id) return { ok: false, reason: 'BAD_ID', message: 'This Google Maps place has an identifier the planner cannot store.' };
+export function venueClosure(venue: LiveVenue): Extract<LiveConversion, { ok: false }> | null {
   if (venue.businessStatus === 'CLOSED_PERMANENTLY') return { ok: false, reason: 'CLOSED', message: 'Google Maps lists this place as permanently closed.' };
   if (venue.businessStatus === 'CLOSED_TEMPORARILY') return { ok: false, reason: 'CLOSED', message: 'Google Maps lists this place as temporarily closed.' };
+  return null;
+}
+
+/** Turn a Google venue into a plannable stop, or say exactly why it cannot be one. */
+export function toLivePlace(dataset: Dataset, venue: LiveVenue, checkedOn: string): LiveConversion {
+  const closure = venueClosure(venue);
+  if (closure) return closure;
+  const id = livePlaceId(venue.placeId);
+  if (!id) return { ok: false, reason: 'BAD_ID', message: 'This Google Maps place has an identifier the planner cannot store.' };
   const category = liveCategory(venue);
   if (category === 'waypoint') return { ok: false, reason: 'NOT_A_STOP', message: 'This is a transport or service point, not a place to stop on a walk.' };
   const anchor = nearestWalkableNode(dataset, venue.location);

@@ -28,7 +28,6 @@
   overflow: visible; -webkit-tap-highlight-color: transparent;
 }
 .map-place-marker { --place-color: #7861a8; z-index: 2; }
-.map-place-marker[hidden] { display: none; }
 .map-place-marker.is-cafe { --place-color: #a85422; }
 .map-place-marker.is-seating { --place-color: #398244; }
 .map-place-marker.is-waypoint { --place-color: #606e77; }

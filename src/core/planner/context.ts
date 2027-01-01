@@ -1,5 +1,5 @@
 import type { Graph } from '../graph/buildGraph';
-import { routingWeight, trueSeconds, type CostModel } from '../graph/edgeCost';
+import { applyRainPenalty, trueSeconds, type CostModel } from '../graph/edgeCost';
 import { dijkstra, type ShortestPaths } from '../routing/dijkstra';
 import { reconstructPath } from '../routing/path';
 import type { Edge, Place } from '../types';
@@ -8,7 +8,6 @@ import type { Edge, Place } from '../types';
 export interface Leg {
   edges: Edge[];
   seconds: number;
-  meters: number;
 }
 
 /** A scheduled visit before it is turned into a user-facing Visit. */
@@ -110,24 +109,18 @@ export function reuseRouting() {
 }
 
 function routeNetwork({ graph, model, startNode }: Inputs, loopOptions: LoopOptions): Routing {
-  const secondsCache = new Map<string, number>();
+  // Both directions and all route variants see the same immutable edge objects.
+  // Cache the walking cost once, and apply any rain preference only for routing.
+  const secondsCache = new Map<Edge, number>();
   const edgeSeconds = (edge: Edge) => {
-    let s = secondsCache.get(edge.id);
+    let s = secondsCache.get(edge);
     if (s === undefined) {
       s = trueSeconds(edge, graph.ascent.get(edge.id) ?? 0, model);
-      secondsCache.set(edge.id, s);
+      secondsCache.set(edge, s);
     }
     return s;
   };
-  const weightCache = new Map<string, number>();
-  const weight = (edge: Edge) => {
-    let value = weightCache.get(edge.id);
-    if (value === undefined) {
-      value = routingWeight(edge, graph.ascent.get(edge.id) ?? 0, model);
-      weightCache.set(edge.id, value);
-    }
-    return value;
-  };
+  const weight = (edge: Edge) => applyRainPenalty(edge, edgeSeconds(edge), model);
 
   // One Dijkstra per distinct source node, reused for every leg in this request.
   const searches = new Map<string, ShortestPaths>();
@@ -153,7 +146,6 @@ function routeNetwork({ graph, model, startNode }: Inputs, loopOptions: LoopOpti
   const toLeg = (edges: Edge[]): Leg => ({
     edges,
     seconds: edges.reduce((sum, e) => sum + edgeSeconds(e), 0),
-    meters: edges.reduce((sum, e) => sum + e.meters, 0),
   });
 
   const loops = new Map<string, Leg | null>();
